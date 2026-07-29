@@ -169,40 +169,40 @@ Obiettivo: con `.env` e DB up, creare holdings via API, fetch → metrics → ad
 
 ### 9.1 Documentazione prodotto
 
-- [ ] Creare `README.md` con filosofia (4 punti), install (`pip install -e ".[dev]"`), avvio DB, migrazioni, `uvicorn pis.api.main:app`, URL `/dashboard`
+- [x] Creare `README.md` con filosofia (4 punti), install (`pip install -e ".[dev]"`), avvio DB, migrazioni, `uvicorn pis.api.main:app`, URL `/dashboard`
   - Verifica: un lettore nuovo può avviare API + dashboard seguendo solo `README.md`
-- [ ] Documentare in `README.md` il flusso HITL via API (fetch → metrics → advise → confirm → journal search) e rimando a `README_SETUP.md` per dettagli Docker
+- [x] Documentare in `README.md` il flusso HITL via API (fetch → metrics → advise → confirm → journal search) e rimando a `README_SETUP.md` per dettagli Docker
   - Verifica: tabella o lista endpoint con method/path; nessun endpoint trade/order citato come feature
-- [ ] Aggiornare `pyproject.toml` `readme` (o nota) se serve; `.env.example` resta allineato alle nuove chiavi della sezione 9
+- [x] Aggiornare `pyproject.toml` `readme` (o nota) se serve; `.env.example` resta allineato alle nuove chiavi della sezione 9
   - Verifica: `.env.example` elenca le variabili usate da embeddings/LLM senza secret reali
 
 ### 9.2 CRUD assets / holdings (write path HITL-safe)
 
-- [ ] Aggiungere schemi Pydantic create/update per asset e holding in `src/pis/api/schemas.py`
+- [x] Aggiungere schemi Pydantic create/update per asset e holding in `src/pis/api/schemas.py`
   - Verifica: validazione payload di esempio (ticker, quantity, avg_cost) ok; quantity negativa → errore
-- [ ] Implementare `POST /assets`, `PATCH /assets/{id}`, `DELETE /assets/{id}` in `routes_portfolio.py`
+- [x] Implementare `POST /assets`, `PATCH /assets/{id}`, `DELETE /assets/{id}` in `routes_portfolio.py`
   - Verifica: TestClient create → get → patch → delete; ticker duplicato → 4xx
-- [ ] Implementare `POST /holdings`, `PATCH /holdings/{id}`, `DELETE /holdings/{id}`
+- [x] Implementare `POST /holdings`, `PATCH /holdings/{id}`, `DELETE /holdings/{id}`
   - Verifica: TestClient crea holding collegata ad asset; update quantity; delete; FK asset assente → 4xx
-- [ ] Garantire che `POST /advisor/advise` e `POST /decisions/confirm` non mutino quantità holdings (regressione)
+- [x] Garantire che `POST /advisor/advise` e `POST /decisions/confirm` non mutino quantità holdings (regressione)
   - Verifica: test esistente/esteso: count + quantity invariati dopo advise/confirm
-- [ ] Nessun endpoint `/trade`, `/order`, `execute_trade`
+- [x] Nessun endpoint `/trade`, `/order`, `execute_trade`
   - Verifica: grep routes: nessuna route di esecuzione ordini
 
 ### 9.3 Embedding provider reale
 
-- [ ] Estendere `get_embedding_provider` in `src/pis/agents/journal/embeddings.py`: `fake` | `openai`
+- [x] Estendere `get_embedding_provider` in `src/pis/agents/journal/embeddings.py`: `fake` | `openai`
   - Verifica: `fake` invariato; `openai` senza key → errore chiaro tipizzato/documentato
-- [ ] Implementare adapter OpenAI dietro `EmbeddingProvider` (dimensione allineata a `EMBEDDING_DIMENSIONS`)
+- [x] Implementare adapter OpenAI dietro `EmbeddingProvider` (dimensione allineata a `EMBEDDING_DIMENSIONS`)
   - Verifica: unit test con mock HTTP/SDK → vettore di lunghezza attesa
-- [ ] Wire API journal/decisions: usare factory da settings invece di `FakeEmbeddingProvider()` hardcoded
+- [x] Wire API journal/decisions: usare factory da settings invece di `FakeEmbeddingProvider()` hardcoded
   - Verifica: con `EMBEDDING_PROVIDER=fake` i test API journal restano verdi
-- [ ] Documentare in `docs/schema.md` (nota) allineamento dimensione embedding ↔ colonna PGVector
+- [x] Documentare in `docs/schema.md` (nota) allineamento dimensione embedding ↔ colonna PGVector
   - Verifica: nota presente; mismatch documentato come responsabilità del provider
 
 ### 9.4 LLM Advisor reale (mockabile)
 
-- [ ] Aggiungere setting `llm_provider` / model name in `src/pis/config.py` + `.env.example`
+- [x] Aggiungere setting `llm_provider` / model name in `src/pis/config.py` + `.env.example`
   - Verifica: test settings con env mock → valori attesi; default sicuro senza key
 - [ ] Aggiungere dipendenza chat (es. `langchain-openai`) in `pyproject.toml`
   - Verifica: `pip install -e ".[dev]"` ok

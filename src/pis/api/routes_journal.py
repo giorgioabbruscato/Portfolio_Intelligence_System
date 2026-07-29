@@ -10,7 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
 from pis.agents.journal.agent import JournalAgent
-from pis.agents.journal.embeddings import FakeEmbeddingProvider
+from pis.agents.journal.embeddings import get_embedding_provider
 from pis.api.deps import get_db_session
 
 router = APIRouter(prefix="/journal", tags=["journal"])
@@ -38,7 +38,7 @@ class JournalSearchResponse(BaseModel):
 
 
 def get_journal_agent(session: Session = Depends(get_db_session)) -> JournalAgent:
-    return JournalAgent(session, embedding_provider=FakeEmbeddingProvider())
+    return JournalAgent(session, embedding_provider=get_embedding_provider())
 
 
 @router.post("/entries", response_model=JournalEntryOut, status_code=200)

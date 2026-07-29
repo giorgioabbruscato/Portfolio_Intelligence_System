@@ -45,8 +45,10 @@ Created as a normal table then converted with `create_hypertable`.
 | `date` | |
 | `decision` | |
 | `reasoning_text` | |
-| `embedding` | Vector column (`vector` extension) |
+| `embedding` | `vector(1536)` via PGVector — length = `EMBEDDING_DIMENSIONS` in `pis.models.journal_entry` |
 | `outcome_json` | Updatable after user decision / outcome |
+
+**Embedding dimension alignment:** the SQLAlchemy column is `Vector(EMBEDDING_DIMENSIONS)` (currently **1536**, matching OpenAI `text-embedding-3-small`). Every `EmbeddingProvider` (`fake`, `openai`, …) must return vectors of exactly that length. A dimension mismatch is a **provider configuration/implementation bug** — the DB/schema does not coerce lengths; inserts or similarity search will fail if the provider drifts.
 
 ### `metrics_snapshot` (TimescaleDB)
 
@@ -61,5 +63,5 @@ Created as a normal table then converted with `create_hypertable`.
 ## Notes
 
 - Schema → Alembic (or equivalent) migrations create all tables from models.
-- Embedding dimensionality is fixed by the chosen `EmbeddingProvider`; keep provider and column dimension aligned.
+- Embedding dimensionality is fixed by `EMBEDDING_DIMENSIONS` on the `journal_entries.embedding` column; providers must match it (see journal_entries note above).
 - Source of truth for implementation order and acceptance checks: `TODO.md` section 3.

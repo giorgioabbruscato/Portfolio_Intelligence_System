@@ -15,6 +15,9 @@ class Settings(BaseSettings):
     database_url: str
     openai_api_key: str | None = None
     embedding_provider: str = "fake"
+    # Advisor LLM: ``stub`` = static JSON (safe default, no API key); ``openai`` needs key.
+    llm_provider: str = "stub"
+    llm_model: str = "gpt-4o-mini"
 
 
 def get_settings() -> Settings:

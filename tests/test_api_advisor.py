@@ -3,7 +3,7 @@
 from unittest.mock import MagicMock
 
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, func, select
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
@@ -32,6 +32,9 @@ def test_advise_returns_proposal_without_mutating_holdings() -> None:
     session.flush()
     session.add(Holding(asset_id=asset.id, quantity=7.0, avg_cost=100.0))
     session.commit()
+
+    before_count = session.scalar(select(func.count()).select_from(Holding))
+    before_qty = session.scalar(select(Holding.quantity))
 
     mock_agent = MagicMock()
     mock_agent.advise.return_value = AdvisorProposal(
@@ -62,8 +65,11 @@ def test_advise_returns_proposal_without_mutating_holdings() -> None:
     body = response.json()
     assert body["proposal"]["proposal"] == "Hold AAPL"
     assert body["holdings_count"] == 1
-    session.refresh(session.get(Holding, 1))
-    assert session.get(Holding, 1).quantity == 7.0
+    session.expire_all()
+    after_count = session.scalar(select(func.count()).select_from(Holding))
+    after_qty = session.scalar(select(Holding.quantity))
+    assert after_count == before_count == 1
+    assert after_qty == before_qty == 7.0
     mock_agent.advise.assert_called_once_with("default", "Should I sell?")
     session.close()
     engine.dispose()
