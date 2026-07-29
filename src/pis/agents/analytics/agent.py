@@ -28,7 +28,7 @@ class AnalyticsAgent:
 
     def compute_and_persist(self, portfolio_id: str) -> MetricsSnapshot:
         """Compute Sharpe, drawdown, exposures and insert a metrics snapshot."""
-        holdings_frame, price_marks, portfolio_prices = self._load_inputs()
+        holdings_frame, price_marks, portfolio_prices = self._load_inputs(portfolio_id)
         returns = compute_returns(portfolio_prices, method="simple")
         sharpe = compute_sharpe(returns) if len(returns) >= 2 else None
         drawdown = compute_max_drawdown(portfolio_prices)
@@ -54,17 +54,19 @@ class AnalyticsAgent:
             .limit(1)
         )
 
-    def _load_inputs(self) -> tuple[pd.DataFrame, pd.Series, pd.Series]:
+    def _load_inputs(self, portfolio_id: str) -> tuple[pd.DataFrame, pd.Series, pd.Series]:
         rows = self._session.execute(
             select(
                 Holding.quantity,
                 Asset.ticker,
                 Asset.sector,
                 Asset.id,
-            ).join(Asset, Holding.asset_id == Asset.id)
+            )
+            .join(Asset, Holding.asset_id == Asset.id)
+            .where(Holding.portfolio_id == portfolio_id)
         ).all()
         if not rows:
-            raise ValueError("no holdings found for analytics")
+            raise ValueError(f"no holdings found for portfolio_id={portfolio_id!r}")
 
         holdings_frame = pd.DataFrame(
             [

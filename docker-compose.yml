@@ -16,5 +16,34 @@ services:
       timeout: 5s
       retries: 10
 
+  # One-shot MarketAgent fetch (profile: fetch). Does not run with plain `docker compose up -d`.
+  # Example: FETCH_TICKER=SPY FETCH_PERIOD=5d docker compose --profile fetch run --rm fetch-prices
+  fetch-prices:
+    profiles: ["fetch"]
+    image: python:3.11-slim
+    working_dir: /app
+    volumes:
+      - .:/app
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql+psycopg2://${POSTGRES_USER:-pis}:${POSTGRES_PASSWORD:-pis_dev_password}@db:5432/${POSTGRES_DB:-pis}
+      FETCH_TICKER: ${FETCH_TICKER:-SPY}
+      FETCH_PERIOD: ${FETCH_PERIOD:-5d}
+      FETCH_ASSET_TYPE: ${FETCH_ASSET_TYPE:-STOCK}
+      FETCH_DRY_RUN: ${FETCH_DRY_RUN:-0}
+    command:
+      - sh
+      - -c
+      - |
+        set -e
+        pip install -e . -q
+        extra=""
+        if [ "$$FETCH_DRY_RUN" = "1" ]; then
+          extra="--dry-run"
+        fi
+        python scripts/fetch_prices.py "$$FETCH_TICKER" --period "$$FETCH_PERIOD" --type "$$FETCH_ASSET_TYPE" $$extra
+
 volumes:
   pis_pgdata:

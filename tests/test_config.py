@@ -42,3 +42,23 @@ def test_settings_reads_llm_provider_and_model_from_env(
     assert settings.llm_provider == "openai"
     assert settings.llm_model == "gpt-4o"
     assert settings.openai_api_key == "sk-test"
+
+
+def test_settings_pis_api_key_from_env(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("DATABASE_URL", "postgresql+psycopg2://u:p@localhost/db")
+    monkeypatch.setenv("PIS_API_KEY", "local-dev-key")
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+
+    settings = Settings(_env_file=None)
+
+    assert settings.pis_api_key == "local-dev-key"
+
+
+def test_settings_pis_api_key_default_none(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("DATABASE_URL", "postgresql+psycopg2://u:p@localhost/db")
+    monkeypatch.delenv("PIS_API_KEY", raising=False)
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+
+    settings = Settings(_env_file=None)
+
+    assert settings.pis_api_key is None

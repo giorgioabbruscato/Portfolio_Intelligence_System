@@ -18,6 +18,9 @@ class Settings(BaseSettings):
     # Advisor LLM: ``stub`` = static JSON (safe default, no API key); ``openai`` needs key.
     llm_provider: str = "stub"
     llm_model: str = "gpt-4o-mini"
+    # App API auth: when set, write/advise routes require matching ``X-API-Key`` header.
+    # Empty/unset = auth disabled (local/dev/tests). Never commit a real value.
+    pis_api_key: str | None = None
 
 
 def get_settings() -> Settings:

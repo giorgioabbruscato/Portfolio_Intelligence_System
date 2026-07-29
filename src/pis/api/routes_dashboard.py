@@ -27,7 +27,9 @@ def dashboard(
     portfolio_id: str = Query(default="default"),
 ) -> HTMLResponse:
     rows = session.execute(
-        select(Holding, Asset).join(Asset, Holding.asset_id == Asset.id)
+        select(Holding, Asset)
+        .join(Asset, Holding.asset_id == Asset.id)
+        .where(Holding.portfolio_id == portfolio_id)
     ).all()
     holdings = [
         {

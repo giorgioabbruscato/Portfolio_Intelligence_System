@@ -10,7 +10,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from pis.agents.journal.agent import JournalAgent
-from pis.api.deps import get_db_session
+from pis.api.deps import get_db_session, require_api_key
 from pis.api.routes_journal import JournalEntryOut, get_journal_agent
 from pis.models.holding import Holding
 
@@ -31,7 +31,11 @@ class ConfirmDecisionResponse(BaseModel):
     holdings_unchanged: bool = True
 
 
-@router.post("/confirm", response_model=ConfirmDecisionResponse)
+@router.post(
+    "/confirm",
+    response_model=ConfirmDecisionResponse,
+    dependencies=[Depends(require_api_key)],
+)
 def confirm_decision(
     body: ConfirmDecisionRequest,
     session: Annotated[Session, Depends(get_db_session)],

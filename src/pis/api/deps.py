@@ -2,12 +2,45 @@
 
 from __future__ import annotations
 
+import secrets
 from collections.abc import Generator
 
-from fastapi import Request
+from fastapi import Header, HTTPException, Request, status
 from sqlalchemy.orm import Session, sessionmaker
 
+from pis.config import Settings, get_settings
 from pis.db.engine import create_session_factory
+
+API_KEY_HEADER = "X-API-Key"
+
+
+def _app_settings(request: Request) -> Settings:
+    """Prefer lifespan-injected settings; fall back to env."""
+    settings = getattr(request.app.state, "settings", None)
+    if isinstance(settings, Settings):
+        return settings
+    return get_settings()
+
+
+def require_api_key(
+    request: Request,
+    x_api_key: str | None = Header(default=None, alias=API_KEY_HEADER),
+) -> None:
+    """Enforce ``X-API-Key`` on write/advise when ``PIS_API_KEY`` is configured.
+
+    When ``pis_api_key`` is empty/unset, auth is disabled (local/dev/tests).
+    ``GET /health`` and other read routes must not depend on this.
+    """
+    expected = (_app_settings(request).pis_api_key or "").strip()
+    if not expected:
+        return
+    provided = (x_api_key or "").strip()
+    if not provided or not secrets.compare_digest(provided, expected):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or missing API key",
+            headers={"WWW-Authenticate": API_KEY_HEADER},
+        )
 
 
 def get_db_session(request: Request) -> Generator[Session, None, None]:

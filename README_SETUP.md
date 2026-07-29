@@ -49,3 +49,13 @@ docker compose down -v
 ```
 
 This removes the volume. The next `docker compose up -d` re-runs `docker/init/01_extensions.sql`.
+
+## Scheduled price fetch (optional)
+
+Plain `docker compose up -d` only starts `db`. To run a one-shot MarketAgent fetch via the `fetch` profile:
+
+```bash
+FETCH_TICKER=SPY FETCH_PERIOD=5d docker compose --profile fetch run --rm fetch-prices
+```
+
+Host cron examples: [`scripts/crontab.example`](scripts/crontab.example). Overview: [`README.md`](README.md#scheduled-price-fetch).

@@ -1,0 +1,61 @@
+# CI — runs on every push and pull_request (see README § Tests / CI).
+name: CI
+
+on:
+  push:
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Safe defaults for tests (no real OpenAI key required).
+  EMBEDDING_PROVIDER: fake
+  LLM_PROVIDER: stub
+  LLM_MODEL: gpt-4o-mini
+  # Placeholder so Settings/get_settings() work in unit tests without a local .env.
+  DATABASE_URL: postgresql+psycopg2://pis:pis_dev_password@localhost:5433/pis
+
+jobs:
+  unit:
+    name: Unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install package (dev extras, locked)
+        run: pip install -e ".[dev]" -c requirements.lock
+
+      - name: Run unit tests
+        # Default pytest config excludes @pytest.mark.integration (see pyproject.toml).
+        run: pytest -q
+
+  integration:
+    name: Integration tests (Docker DB)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install package (dev extras, locked)
+        run: pip install -e ".[dev]" -c requirements.lock
+
+      - name: Start TimescaleDB + PGVector
+        run: docker compose up -d --wait
+
+      - name: Run integration tests
+        run: pytest -q -m integration
+
+      - name: Stop database
+        if: always()
+        run: docker compose down -v

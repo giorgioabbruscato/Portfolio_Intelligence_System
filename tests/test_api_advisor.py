@@ -7,6 +7,7 @@ from sqlalchemy import create_engine, func, select
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
+from pis.agents.advisor.llm import DEFAULT_STUB_PAYLOAD, get_llm
 from pis.agents.advisor.schema import AdvisorProposal
 from pis.api.deps import get_db_session
 from pis.api.main import create_app
@@ -16,6 +17,19 @@ from pis.models.asset import Asset
 from pis.models.base import Base
 from pis.models.enums import AssetType
 from pis.models.holding import Holding
+
+
+def test_get_advisor_agent_uses_llm_factory(monkeypatch) -> None:
+    """Default dependency wires AdvisorAgent through get_llm (stub without key)."""
+    monkeypatch.setenv("DATABASE_URL", "postgresql+psycopg2://u:p@localhost/db")
+    monkeypatch.setenv("LLM_PROVIDER", "stub")
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+
+    session = MagicMock()
+    agent = get_advisor_agent(session)
+    stub = get_llm()
+    assert agent._llm.invoke("ping") == stub.invoke("ping")
+    assert DEFAULT_STUB_PAYLOAD["proposal"] in agent._llm.invoke("ping")
 
 
 def test_advise_returns_proposal_without_mutating_holdings() -> None:

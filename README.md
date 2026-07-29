@@ -18,13 +18,18 @@ Local MVP for portfolio analytics and human-in-the-loop advice: fetch market dat
 
 ### 1. Clone and install
 
+Direct dependencies are **pinned** in `pyproject.toml`. For a fully reproducible tree (transitive pins), use the constraints lockfile:
+
 ```bash
 cd Portfolio_Intelligence_System
 python3.11 -m venv .venv
 source .venv/bin/activate   # Windows: .venv\Scripts\activate
-pip install -e ".[dev]"
+pip install -U pip
+pip install -e ".[dev]" -c requirements.lock
 cp .env.example .env
 ```
+
+`requirements.lock` constrains the whole dependency graph. After intentional upgrades, refresh pins in `pyproject.toml` and regenerate the lock (`pip install -e ".[dev]"` then `pip freeze` excluding the editable `pis` line).
 
 ### 2. Start the database
 
@@ -69,12 +74,91 @@ With the API running, the intended path is **fetch → metrics → advise → co
 
 Docker Compose details (stop, reset volume, extensions): [`README_SETUP.md`](README_SETUP.md). Full agent design: [`docs/architecture.md`](docs/architecture.md).
 
+## Quick start end-to-end
+
+Manual HITL walkthrough after [Quick start](#quick-start) (DB up, migrations applied, API on port 8000). Defaults from `.env.example` need **no** `OPENAI_API_KEY`: `EMBEDDING_PROVIDER=fake` and `LLM_PROVIDER=stub`. For a real model, set `OPENAI_API_KEY` and switch `LLM_PROVIDER` / `EMBEDDING_PROVIDER` to `openai`, then restart uvicorn.
+
+```bash
+# 1. Create a holding (upsert by ticker; creates the asset if missing)
+curl -s -X POST http://127.0.0.1:8000/holdings/upsert \
+  -H 'Content-Type: application/json' \
+  -d '{"ticker":"VWCE","quantity":10,"avg_cost":100,"type":"ETF","currency":"EUR"}'
+
+# 2. Fetch prices
+curl -s -X POST http://127.0.0.1:8000/market/fetch \
+  -H 'Content-Type: application/json' \
+  -d '{"ticker":"VWCE","period":"1mo","asset_type":"ETF"}'
+
+# 3. Compute / read metrics
+curl -s http://127.0.0.1:8000/analytics/metrics/default
+
+# 4. Advise (stub JSON or OpenAI — proposal text only; holdings unchanged)
+curl -s -X POST http://127.0.0.1:8000/advisor/advise \
+  -H 'Content-Type: application/json' \
+  -d '{"portfolio_id":"default","query_text":"Should I hold VWCE?"}'
+
+# 5. Confirm decision (journal write only; no trade / holdings mutation)
+curl -s -X POST http://127.0.0.1:8000/decisions/confirm \
+  -H 'Content-Type: application/json' \
+  -d '{"decision":"Confirmed: Hold VWCE","reasoning_text":"Accepted advisor proposal","outcome_json":{"status":"confirmed"}}'
+
+# 6. Search journal memory
+curl -s 'http://127.0.0.1:8000/journal/search?q=hold%20vwce&top_k=3'
+```
+
+Same path is available in the UI at [http://127.0.0.1:8000/dashboard](http://127.0.0.1:8000/dashboard). There is no automatic trade execution.
+
+## Scheduled price fetch
+
+Keep OHLCV fresh without the API by running `scripts/fetch_prices.py` on a schedule. This only upserts market data (no trades).
+
+### Cron (host)
+
+Copy and edit [`scripts/crontab.example`](scripts/crontab.example) (replace `REPO_ROOT`, adjust tickers/timezone), then install with `crontab -e`.
+
+Manual check (no DB writes):
+
+```bash
+python scripts/fetch_prices.py SPY --period 5d --dry-run
+```
+
+### Compose one-shot (profile `fetch`)
+
+With the DB already healthy:
+
+```bash
+# Persist bars for SPY (override via env)
+FETCH_TICKER=SPY FETCH_PERIOD=5d docker compose --profile fetch run --rm fetch-prices
+
+# Dry-run inside the job container
+FETCH_DRY_RUN=1 docker compose --profile fetch run --rm fetch-prices
+```
+
+The `fetch-prices` service is **not** started by plain `docker compose up -d` (profile-gated).
+
 ## Tests
 
 ```bash
 pytest -q
 pytest -m integration   # requires Docker DB up
 ```
+
+### Lint
+
+Ruff is in the `[dev]` extras. After install:
+
+```bash
+ruff check src tests
+```
+
+### CI
+
+GitHub Actions (`.github/workflows/ci.yml`) runs on every **push** and **pull_request**:
+
+- **Unit**: `pytest -q` (excludes `@pytest.mark.integration`)
+- **Integration** (optional DB job): `docker compose up -d` + `pytest -m integration`
+
+No `OPENAI_API_KEY` is required in CI (`EMBEDDING_PROVIDER=fake`, `LLM_PROVIDER=stub`).
 
 ## Docs
 
@@ -83,5 +167,6 @@ pytest -m integration   # requires Docker DB up
 | [`docs/architecture.md`](docs/architecture.md) | Agents, data flow, API HITL path |
 | [`docs/schema.md`](docs/schema.md) | Database tables |
 | [`README_SETUP.md`](README_SETUP.md) | Docker Compose setup |
+| [`requirements.lock`](requirements.lock) | Pinned transitive deps (`pip install -e ".[dev]" -c requirements.lock`) |
 | [`TODO.md`](TODO.md) | MVP / post-MVP checklist |
 | [`.env.example`](.env.example) | Env template (no real secrets) |

@@ -1,0 +1,21 @@
+# Example crontab entries for Portfolio Intelligence System price refresh.
+# Install (edit paths first): crontab -e  → paste one or more lines.
+#
+# Prerequisites:
+#   - DB up (`docker compose up -d`) and migrations applied
+#   - Project venv with `pip install -e ".[dev]"`
+#   - `.env` with a working `DATABASE_URL` (host-reachable Postgres)
+#
+# Replace REPO_ROOT with the absolute path to this repository.
+# Logs go to scripts/fetch_prices.cron.log under the repo (create/rotate as needed).
+
+SHELL=/bin/bash
+PATH=/usr/local/bin:/usr/bin:/bin
+
+# Weekdays at 18:00 local time — short lookback after US cash close.
+# One ticker per line (the CLI accepts a single ticker).
+0 18 * * 1-5 cd REPO_ROOT && . .venv/bin/activate && python scripts/fetch_prices.py SPY --period 5d >> scripts/fetch_prices.cron.log 2>&1
+0 18 * * 1-5 cd REPO_ROOT && . .venv/bin/activate && python scripts/fetch_prices.py VWCE --period 5d --type ETF >> scripts/fetch_prices.cron.log 2>&1
+
+# Optional dry-run (fetch only, no DB writes) — useful to validate the job wiring:
+# 0 18 * * 1-5 cd REPO_ROOT && . .venv/bin/activate && python scripts/fetch_prices.py SPY --period 5d --dry-run >> scripts/fetch_prices.cron.log 2>&1

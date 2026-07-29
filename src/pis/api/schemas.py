@@ -41,6 +41,7 @@ class HoldingOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
+    portfolio_id: str
     asset_id: int
     quantity: float
     avg_cost: float
@@ -50,6 +51,7 @@ class HoldingOut(BaseModel):
 class HoldingCreate(BaseModel):
     """Payload to create a holding linked to an existing asset."""
 
+    portfolio_id: str = Field(default="default", min_length=1, max_length=64)
     asset_id: int
     quantity: float = Field(ge=0)
     avg_cost: float = Field(ge=0)
@@ -60,3 +62,15 @@ class HoldingUpdate(BaseModel):
 
     quantity: float | None = Field(default=None, ge=0)
     avg_cost: float | None = Field(default=None, ge=0)
+
+
+class HoldingUpsert(BaseModel):
+    """Upsert a holding by ticker (creates the asset when missing)."""
+
+    portfolio_id: str = Field(default="default", min_length=1, max_length=64)
+    ticker: str = Field(min_length=1, max_length=32)
+    quantity: float = Field(ge=0)
+    avg_cost: float = Field(ge=0)
+    type: AssetType = AssetType.STOCK
+    currency: str = Field(default="USD", min_length=1, max_length=8)
+    sector: str | None = Field(default=None, max_length=64)

@@ -8,7 +8,11 @@ from pathlib import Path
 
 from pis.agents.market.fetcher import OhlcvBar
 
-SCRIPT_PATH = Path(__file__).resolve().parents[1] / "scripts" / "fetch_prices.py"
+REPO_ROOT = Path(__file__).resolve().parents[1]
+SCRIPT_PATH = REPO_ROOT / "scripts" / "fetch_prices.py"
+CRONTAB_EXAMPLE = REPO_ROOT / "scripts" / "crontab.example"
+COMPOSE_FILE = REPO_ROOT / "docker-compose.yml"
+README = REPO_ROOT / "README.md"
 
 
 def _load_fetch_prices():
@@ -44,3 +48,20 @@ def test_fetch_prices_dry_run_with_mock_fetcher_exits_zero() -> None:
     code = mod.run(["SPY", "--period", "5d", "--dry-run"], price_fetcher=fetcher)
     assert code == 0
     assert fetcher.calls == [("SPY", "5d")]
+
+
+def test_scheduled_fetch_docs_and_compose_profile_present() -> None:
+    """Verifica: cron example + compose profile documented; dry-run path unchanged."""
+    crontab = CRONTAB_EXAMPLE.read_text(encoding="utf-8")
+    assert "scripts/fetch_prices.py" in crontab
+    assert "--dry-run" in crontab
+
+    compose = COMPOSE_FILE.read_text(encoding="utf-8")
+    assert "fetch-prices:" in compose
+    assert 'profiles: ["fetch"]' in compose
+    assert "scripts/fetch_prices.py" in compose
+
+    readme = README.read_text(encoding="utf-8")
+    assert "Scheduled price fetch" in readme
+    assert "crontab.example" in readme
+    assert "--profile fetch" in readme
