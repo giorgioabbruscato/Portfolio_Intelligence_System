@@ -21,7 +21,7 @@ User asks to implement the next TODO item, a specific section (e.g. “sezione 2
 4. Implement using paths and APIs named in the TODO (under `src/pis/`). Do not invent alternate layouts.
 5. Satisfy the item’s **Verifica** line with an automated test or the documented check.
 6. Run relevant tests (`pytest -q` and/or `pytest -m integration` when DB is required).
-7. Mark the checkbox `- [x]` in `TODO.md` only if verification passed.
+7. Mark the checkbox `- [x]` in `TODO.md` only if verification passed. Never mark done without Verifica.
 8. Stop. Do not start the next section unless the user explicitly asked for the whole section or more items.
 
 ## Constraints
@@ -29,7 +29,8 @@ User asks to implement the next TODO item, a specific section (e.g. “sezione 2
 - Python = Math; LLM = Insight; no automatic trades (HITL).
 - Market and Analytics must not import or call LLM/LangChain.
 - Advisor proposals only; numbers in prompts come from Analytics/DB.
-- Do not commit unless the user explicitly requests a commit.
+- UI work: read `DESIGN.md` first (see `.cursor/rules/frontend-design.mdc`).
+- Do not commit unless the user explicitly requests a commit; run `.cursor/skills/secret-hygiene-check/` before any commit.
 - Prefer fakes/mocks for external I/O (`PriceFetcher`, embeddings, LLM).
 
 ## Examples

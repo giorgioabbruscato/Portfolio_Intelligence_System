@@ -160,3 +160,104 @@ Stack: Python 3.11, FastAPI, Pandas, SQLAlchemy, LangChain, PostgreSQL + Timesca
 - [x] `docker compose up -d` + `pytest` (unit + integration) verdi
 - [x] Flusso documentato in `docs/architecture.md` realizzabile via API senza esecuzione automatica di trade
 - [x] Nessun calcolo numerico delegato all’LLM; embeddings solo per memoria journal
+
+---
+
+## 9. Usabilità end-to-end (post-MVP)
+
+Obiettivo: con `.env` e DB up, creare holdings via API, fetch → metrics → advise (LLM o stub) → confirm → outcome → journal search. Nessun trade automatico.
+
+### 9.1 Documentazione prodotto
+
+- [ ] Creare `README.md` con filosofia (4 punti), install (`pip install -e ".[dev]"`), avvio DB, migrazioni, `uvicorn pis.api.main:app`, URL `/dashboard`
+  - Verifica: un lettore nuovo può avviare API + dashboard seguendo solo `README.md`
+- [ ] Documentare in `README.md` il flusso HITL via API (fetch → metrics → advise → confirm → journal search) e rimando a `README_SETUP.md` per dettagli Docker
+  - Verifica: tabella o lista endpoint con method/path; nessun endpoint trade/order citato come feature
+- [ ] Aggiornare `pyproject.toml` `readme` (o nota) se serve; `.env.example` resta allineato alle nuove chiavi della sezione 9
+  - Verifica: `.env.example` elenca le variabili usate da embeddings/LLM senza secret reali
+
+### 9.2 CRUD assets / holdings (write path HITL-safe)
+
+- [ ] Aggiungere schemi Pydantic create/update per asset e holding in `src/pis/api/schemas.py`
+  - Verifica: validazione payload di esempio (ticker, quantity, avg_cost) ok; quantity negativa → errore
+- [ ] Implementare `POST /assets`, `PATCH /assets/{id}`, `DELETE /assets/{id}` in `routes_portfolio.py`
+  - Verifica: TestClient create → get → patch → delete; ticker duplicato → 4xx
+- [ ] Implementare `POST /holdings`, `PATCH /holdings/{id}`, `DELETE /holdings/{id}`
+  - Verifica: TestClient crea holding collegata ad asset; update quantity; delete; FK asset assente → 4xx
+- [ ] Garantire che `POST /advisor/advise` e `POST /decisions/confirm` non mutino quantità holdings (regressione)
+  - Verifica: test esistente/esteso: count + quantity invariati dopo advise/confirm
+- [ ] Nessun endpoint `/trade`, `/order`, `execute_trade`
+  - Verifica: grep routes: nessuna route di esecuzione ordini
+
+### 9.3 Embedding provider reale
+
+- [ ] Estendere `get_embedding_provider` in `src/pis/agents/journal/embeddings.py`: `fake` | `openai`
+  - Verifica: `fake` invariato; `openai` senza key → errore chiaro tipizzato/documentato
+- [ ] Implementare adapter OpenAI dietro `EmbeddingProvider` (dimensione allineata a `EMBEDDING_DIMENSIONS`)
+  - Verifica: unit test con mock HTTP/SDK → vettore di lunghezza attesa
+- [ ] Wire API journal/decisions: usare factory da settings invece di `FakeEmbeddingProvider()` hardcoded
+  - Verifica: con `EMBEDDING_PROVIDER=fake` i test API journal restano verdi
+- [ ] Documentare in `docs/schema.md` (nota) allineamento dimensione embedding ↔ colonna PGVector
+  - Verifica: nota presente; mismatch documentato come responsabilità del provider
+
+### 9.4 LLM Advisor reale (mockabile)
+
+- [ ] Aggiungere setting `llm_provider` / model name in `src/pis/config.py` + `.env.example`
+  - Verifica: test settings con env mock → valori attesi; default sicuro senza key
+- [ ] Aggiungere dipendenza chat (es. `langchain-openai`) in `pyproject.toml`
+  - Verifica: `pip install -e ".[dev]"` ok
+- [ ] Implementare factory LLM in `src/pis/agents/advisor/`: OpenAI se key/provider; altrimenti `static_json_llm` stub
+  - Verifica: senza key → stub; con mock LLM → `AdvisorProposal` valido
+- [ ] Aggiornare `routes_advisor.py` per usare la factory (dependency override nei test invariato)
+  - Verifica: TestClient advise 200; holdings invariati; test prompt-metrics non regredisce
+
+### 9.5 Outcome journal via API
+
+- [ ] Endpoint `PATCH /journal/entries/{id}/outcome` che chiama `JournalAgent.update_outcome`
+  - Verifica: TestClient save entry → patch outcome → get/search riflette nuovo `outcome_json`
+- [ ] Schema request con `outcome_json` (oggetto JSON); 404 se id assente
+  - Verifica: id inesistente → 404; body invalido → 422
+
+### 9.6 Dashboard azioni minime
+
+- [ ] Form upsert holding sulla dashboard (ticker/quantity/avg_cost → API write)
+  - Verifica: `GET /dashboard` 200; form presente; submit (TestClient o check markup + route) crea/aggiorna holding
+- [ ] Bottone/azione “Advise” che chiama `POST /advisor/advise` e mostra proposta testuale
+  - Verifica: markup/script presente; response proposta renderizzata o mostrata senza mutare holdings
+- [ ] UI leggera search journal (`GET /journal/search`) sulla dashboard
+  - Verifica: input query + risultati (o area risultati) presenti in HTML/JS
+
+### 9.7 Definition of Done (usabilità)
+
+- [ ] `pytest -q` e `pytest -m integration` verdi con provider `fake` / LLM stub
+  - Verifica: CI locale senza `OPENAI_API_KEY` passa
+- [ ] Flusso manuale documentato in `README.md` (stub o con key opzionale)
+  - Verifica: sezione “Quick start end-to-end” nel README
+
+---
+
+## 10. Multi-portfolio reale
+
+- [ ] Aggiornare `docs/schema.md`: `portfolio_id` su `holdings` (e regole FK/default)
+  - Verifica: schema doc allineato al modello previsto
+- [ ] Migrazione Alembic: colonna `portfolio_id` su `holdings` (default `"default"` per row esistenti)
+  - Verifica: `alembic upgrade head` su DB di test; row legacy hanno portfolio_id
+- [ ] Modello SQLAlchemy `Holding` + filtri Analytics per `portfolio_id` in `compute_and_persist`
+  - Verifica: due portfolio fixture → snapshot/exposures isolati per id
+- [ ] API portfolio-scoped: list/create holdings con `portfolio_id`; metrics/advise usano lo stesso id
+  - Verifica: TestClient holdings del portfolio A non appaiono in B; metrics A ≠ mix di B
+
+---
+
+## 11. Hardening
+
+- [ ] GitHub Actions: job con Postgres service (o compose) + `pytest` unit; optional integration
+  - Verifica: workflow file presente; push/PR trigger documentato
+- [ ] Pin o lock dipendenze riproducibili (`pyproject` pins o lockfile)
+  - Verifica: install pulito da lock/pins documentato in README
+- [ ] Tooling qualità minimo: ruff (e/o mypy) in dev extras + comando documentato
+  - Verifica: `ruff check src tests` (o equiv.) esegue senza crash sul tree attuale
+- [ ] Auth API-key minima (header) su write/advise; `/health` pubblico
+  - Verifica: senza key → 401 sulle route protette; con key → 200; health senza key ok
+- [ ] Script/job schedulato documentato per `scripts/fetch_prices.py` (cron example o compose profile)
+  - Verifica: README o `scripts/` con esempio cron/compose; dry-run o test exit 0 invariato
