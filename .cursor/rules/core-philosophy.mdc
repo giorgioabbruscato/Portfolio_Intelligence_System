@@ -1,0 +1,25 @@
+---
+description: Core philosophy, stack, and feature workflow for Portfolio Intelligence System
+alwaysApply: true
+---
+
+# Core philosophy
+
+- **Python = Math**: compute returns, risk, allocations in Python. Never use an LLM for numeric calculations.
+- **LLM = Insight**: interpret data, synthesize news, produce textual recommendations.
+- **Human-in-the-Loop**: propose only; the user decides. No automatic trade execution.
+- **Memory First**: persist decisions with vector embeddings for later retrieval.
+
+## Stack
+
+Python 3.11, FastAPI, Pandas, SQLAlchemy, LangChain, PostgreSQL + TimescaleDB + PGVector.
+
+## Agents
+
+Market (fetch), Analytics (calc), Advisor (LLM synthesis), Journal (memory).
+
+## Workflow
+
+1. Read `docs/architecture.md` (and `docs/schema.md` when touching data) before generating code.
+2. New features: Schema → Code → Test → Integration.
+3. Follow unchecked items and verification criteria in `TODO.md`. Package layout is under `src/pis/`.

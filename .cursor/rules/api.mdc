@@ -1,0 +1,14 @@
+---
+description: FastAPI HITL endpoints — propose and confirm without mutating holdings on advise
+globs: src/pis/api/**
+alwaysApply: false
+---
+
+# API
+
+- App entry: `src/pis/api/main.py` with lifespan for settings/engine.
+- `GET /health` uses `check_db_ready()`.
+- Market/analytics/advisor/journal endpoints wire agents; Advisor returns proposals only.
+- `POST /decisions/confirm` records the user decision in the journal (HITL). It must not change holding quantities.
+- No endpoint may execute trades or place orders.
+- Prefer TestClient + dependency overrides for API tests; e2e flow: fetch → analytics → advise → confirm → journal search.

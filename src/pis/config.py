@@ -1,0 +1,22 @@
+"""Application settings loaded from environment / `.env`."""
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    """Runtime configuration for Portfolio Intelligence System."""
+
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
+
+    database_url: str
+    openai_api_key: str | None = None
+    embedding_provider: str = "fake"
+
+
+def get_settings() -> Settings:
+    """Build Settings from the current environment."""
+    return Settings()

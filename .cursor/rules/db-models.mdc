@@ -1,0 +1,15 @@
+---
+description: DB models, Timescale hypertable, and PGVector conventions
+globs: src/pis/models/**,src/pis/db/**,**/alembic/**
+alwaysApply: false
+---
+
+# DB and models
+
+- Schema reference: `docs/schema.md`. Implementation order: `TODO.md` section 3.
+- Tables: `assets`, `holdings`, `market_prices` (hypertable), `journal_entries` (vector), `metrics_snapshot`.
+- `AssetType` enum: `ETF`, `STOCK` in `src/pis/models/enums.py`.
+- Convert `market_prices` with TimescaleDB `create_hypertable` after table creation.
+- Journal embeddings use the `vector` extension; keep column dimension aligned with `EmbeddingProvider`.
+- Prefer Alembic (or equivalent) migrations that create all tables from SQLAlchemy models.
+- Engine/session helpers live under `src/pis/db/` (sync for MVP).

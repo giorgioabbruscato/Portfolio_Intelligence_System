@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>PIS Dashboard</title>
+  <style>
+    :root { color-scheme: light; font-family: Georgia, "Times New Roman", serif; }
+    body { margin: 2rem auto; max-width: 52rem; line-height: 1.5; color: #1a1a1a; }
+    h1, h2 { font-weight: 600; }
+    table { width: 100%; border-collapse: collapse; margin: 1rem 0 2rem; }
+    th, td { text-align: left; padding: 0.4rem 0.6rem; border-bottom: 1px solid #ddd; }
+    form { display: grid; gap: 0.75rem; margin-top: 1rem; }
+    label { display: grid; gap: 0.25rem; }
+    input, textarea, button { font: inherit; padding: 0.4rem 0.5rem; }
+    button { width: fit-content; cursor: pointer; }
+    .muted { color: #555; }
+    nav a { margin-right: 1rem; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Portfolio Intelligence System</h1>
+    <p class="muted">Holdings, latest metrics, and HITL proposal confirmation.</p>
+    <nav>
+      <a href="/dashboard">Dashboard</a>
+      <a href="/health">Health</a>
+      <a href="/docs">API docs</a>
+    </nav>
+  </header>
+
+  <section>
+    <h2>Holdings</h2>
+    {% if holdings %}
+    <table>
+      <thead>
+        <tr><th>Ticker</th><th>Qty</th><th>Avg cost</th><th>Sector</th></tr>
+      </thead>
+      <tbody>
+        {% for row in holdings %}
+        <tr>
+          <td>{{ row.ticker }}</td>
+          <td>{{ row.quantity }}</td>
+          <td>{{ row.avg_cost }}</td>
+          <td>{{ row.sector or "—" }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <p class="muted">No holdings loaded.</p>
+    {% endif %}
+  </section>
+
+  <section>
+    <h2>Latest metrics</h2>
+    {% if metrics %}
+    <table>
+      <tbody>
+        <tr><th>Portfolio</th><td>{{ metrics.portfolio_id }}</td></tr>
+        <tr><th>Sharpe</th><td>{{ metrics.sharpe }}</td></tr>
+        <tr><th>Drawdown</th><td>{{ metrics.drawdown }}</td></tr>
+        <tr><th>Exposures</th><td><code>{{ metrics.exposures_json }}</code></td></tr>
+      </tbody>
+    </table>
+    {% else %}
+    <p class="muted">No metrics snapshot for portfolio <code>{{ portfolio_id }}</code>.</p>
+    {% endif %}
+  </section>
+
+  <section>
+    <h2>Confirm proposal</h2>
+    <p class="muted">Records your decision in the journal. Does not change holding quantities.</p>
+    <form method="post" action="/decisions/confirm" id="confirm-form">
+      <label>
+        Decision
+        <input name="decision" required placeholder="e.g. Accept: hold VWCE" />
+      </label>
+      <label>
+        Reasoning
+        <textarea name="reasoning_text" rows="4" required placeholder="Why you confirm or reject"></textarea>
+      </label>
+      <button type="submit">Confirm decision</button>
+    </form>
+    <p class="muted">Form posts JSON via the script below (API expects application/json).</p>
+  </section>
+
+  <script>
+    document.getElementById("confirm-form").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const form = event.target;
+      const payload = {
+        decision: form.decision.value,
+        reasoning_text: form.reasoning_text.value,
+        outcome_json: { status: "confirmed", source: "dashboard" },
+      };
+      const response = await fetch("/decisions/confirm", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const body = await response.json();
+      alert(response.ok ? `Saved journal entry #${body.journal_entry.id}` : JSON.stringify(body));
+    });
+  </script>
+</body>
+</html>

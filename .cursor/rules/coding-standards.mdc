@@ -1,0 +1,12 @@
+---
+description: Coding standards — typing, settings, package layout
+alwaysApply: true
+---
+
+# Coding standards
+
+- Use type hints on public functions and methods.
+- Load configuration from `.env` via pydantic-settings (`src/pis/config.py`); never hardcode secrets.
+- Keep application code under `src/pis/`. Match paths from `TODO.md` — do not invent alternate layouts.
+- Prefer protocols/ABCs for external I/O (`PriceFetcher`, `EmbeddingProvider`) so tests can inject fakes.
+- Tests live in `tests/`. Use marker `integration` for tests that need Docker DB (`pytest -m integration`).
