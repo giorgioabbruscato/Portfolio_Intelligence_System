@@ -1,0 +1,55 @@
+/* DESIGN.md canvas bands — full-bleed dark/light mode switch. */
+
+.pis-surface-band {
+  box-sizing: border-box;
+  width: 100%;
+  border-radius: var(--rounded-none);
+  padding: var(--spacing-xxl) var(--spacing-xl);
+}
+
+.pis-surface-band--dark {
+  background-color: var(--color-canvas-dark);
+  color: var(--color-on-dark);
+}
+
+.pis-surface-band--light {
+  background-color: var(--color-canvas-light);
+  color: var(--color-ink);
+}
+
+.pis-surface-band--dark .pis-surface-band__title {
+  font-family: var(--font-display);
+  font-size: var(--type-heading-md-size);
+  font-weight: var(--type-heading-md-weight);
+  line-height: var(--type-heading-md-line-height);
+  letter-spacing: var(--type-heading-md-letter-spacing);
+  color: var(--color-on-dark);
+  margin: 0 0 var(--spacing-md);
+}
+
+.pis-surface-band--light .pis-surface-band__title {
+  font-family: var(--font-display);
+  font-size: var(--type-heading-md-size);
+  font-weight: var(--type-heading-md-weight);
+  line-height: var(--type-heading-md-line-height);
+  letter-spacing: var(--type-heading-md-letter-spacing);
+  color: var(--color-ink);
+  margin: 0 0 var(--spacing-md);
+}
+
+.pis-surface-band__body {
+  font-family: var(--font-body);
+  font-size: var(--type-body-md-size);
+  font-weight: var(--type-body-md-weight);
+  line-height: var(--type-body-md-line-height);
+  letter-spacing: var(--type-body-md-letter-spacing);
+  margin: 0;
+}
+
+.pis-surface-band--dark .pis-surface-band__body {
+  color: var(--color-on-dark-mute);
+}
+
+.pis-surface-band--light .pis-surface-band__body {
+  color: var(--color-mute);
+}

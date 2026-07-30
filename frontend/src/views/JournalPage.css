@@ -1,0 +1,111 @@
+/* Journal search — DESIGN.md tokens only; GET /journal/search display. */
+
+.pis-journal__lede {
+  margin: 0 0 var(--spacing-xl);
+}
+
+.pis-journal__section-title {
+  font-family: var(--type-heading-sm-family);
+  font-size: var(--type-heading-sm-size);
+  font-weight: var(--type-heading-sm-weight);
+  line-height: var(--type-heading-sm-line-height);
+  letter-spacing: var(--type-heading-sm-letter-spacing);
+  margin: 0 0 var(--spacing-md);
+  color: var(--color-ink);
+}
+
+.pis-journal__form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--spacing-lg);
+  align-items: end;
+  margin: 0 0 var(--spacing-lg);
+}
+
+.pis-journal__form-actions {
+  display: flex;
+  align-items: flex-end;
+}
+
+.pis-journal__status {
+  font-family: var(--font-body);
+  font-size: var(--type-body-sm-size);
+  font-weight: var(--type-body-sm-weight);
+  line-height: var(--type-body-sm-line-height);
+  margin: 0 0 var(--spacing-xl);
+}
+
+.pis-journal__status--error {
+  color: var(--color-accent-danger);
+}
+
+.pis-journal__results-section {
+  margin-top: var(--spacing-xxl);
+  padding-top: var(--spacing-xxl);
+  border-top: 1px solid var(--color-hairline-light);
+}
+
+.pis-journal__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-xl);
+}
+
+.pis-journal__item {
+  padding: var(--spacing-xl);
+  background-color: var(--color-surface-soft);
+  border-radius: var(--rounded-lg);
+}
+
+.pis-journal__item-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-sm);
+  margin: 0 0 var(--spacing-md);
+  font-family: var(--font-body);
+  font-size: var(--type-caption-size);
+  font-weight: var(--type-caption-weight);
+  line-height: var(--type-caption-line-height);
+  color: var(--color-mute);
+}
+
+.pis-journal__badge {
+  display: inline-block;
+  padding: var(--spacing-xxs) var(--spacing-md);
+  background-color: var(--color-canvas-light);
+  color: var(--color-ink);
+  border-radius: var(--rounded-full);
+  font-family: var(--font-body);
+  font-size: var(--type-caption-size);
+  font-weight: var(--type-caption-weight);
+  line-height: var(--type-caption-line-height);
+}
+
+.pis-journal__decision {
+  margin: 0 0 var(--spacing-sm);
+  font-family: var(--font-body);
+  font-size: var(--type-body-md-size);
+  font-weight: 600;
+  line-height: var(--type-body-md-line-height);
+  letter-spacing: var(--type-body-md-letter-spacing);
+  color: var(--color-ink);
+}
+
+.pis-journal__reasoning {
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: var(--type-body-sm-size);
+  font-weight: var(--type-body-sm-weight);
+  line-height: var(--type-body-sm-line-height);
+  color: var(--color-charcoal);
+}
+
+@media (max-width: 640px) {
+  .pis-journal__form {
+    grid-template-columns: 1fr;
+  }
+}

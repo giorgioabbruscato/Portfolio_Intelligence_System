@@ -1,0 +1,71 @@
+/* DESIGN.md button-* component tokens — pill CTAs only. */
+
+.pis-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  border: none;
+  cursor: pointer;
+  font-family: var(--type-button-md-family);
+  font-size: var(--type-button-md-size);
+  font-weight: var(--type-button-md-weight);
+  line-height: var(--type-button-md-line-height);
+  letter-spacing: var(--type-button-md-letter-spacing);
+  border-radius: var(--rounded-full);
+  white-space: nowrap;
+  text-decoration: none;
+  box-sizing: border-box;
+}
+
+.pis-btn:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+
+.pis-btn--primary {
+  background-color: var(--component-button-primary-bg);
+  color: var(--component-button-primary-text);
+  padding: var(--component-button-primary-padding);
+  height: var(--component-button-primary-height);
+  border-radius: var(--component-button-primary-rounded);
+}
+
+.pis-btn--primary:not(:disabled):active {
+  background-color: var(--component-button-primary-pressed-bg);
+  color: var(--component-button-primary-pressed-text);
+}
+
+.pis-btn--dark {
+  background-color: var(--component-button-dark-bg);
+  color: var(--component-button-dark-text);
+  padding: var(--component-button-dark-padding);
+  height: var(--component-button-dark-height);
+  border-radius: var(--component-button-dark-rounded);
+}
+
+.pis-btn--soft {
+  background-color: var(--component-button-soft-bg);
+  color: var(--component-button-soft-text);
+  padding: var(--component-button-soft-padding);
+  height: var(--component-button-soft-height);
+  border-radius: var(--component-button-soft-rounded);
+}
+
+.pis-btn--outline-light {
+  background-color: var(--component-button-outline-light-bg);
+  color: var(--component-button-outline-light-text);
+  padding: var(--component-button-outline-light-padding);
+  height: var(--component-button-outline-light-height);
+  border-radius: var(--component-button-outline-light-rounded);
+  border: 1px solid var(--component-button-outline-light-border);
+}
+
+.pis-btn--outline-dark {
+  background-color: var(--component-button-outline-dark-bg);
+  color: var(--component-button-outline-dark-text);
+  padding: var(--component-button-outline-dark-padding);
+  height: var(--component-button-outline-dark-height);
+  border-radius: var(--component-button-outline-dark-rounded);
+  border: 1px solid var(--component-button-outline-dark-border);
+}

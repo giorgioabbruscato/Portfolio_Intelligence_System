@@ -1,0 +1,16 @@
+# Virtual envs and caches (keep agents off bulky/irrelevant trees)
+.venv/
+venv/
+__pycache__/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+dist/
+*.egg-info/
+.coverage
+htmlcov/
+
+# Secrets — use .env.example as the template
+.env
+.env.*
+!.env.example

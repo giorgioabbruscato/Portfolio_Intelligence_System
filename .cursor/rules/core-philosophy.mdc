@@ -1,0 +1,13 @@
+---
+description: Core philosophy for Portfolio Intelligence System (HITL, math vs LLM)
+alwaysApply: true
+---
+
+# Core philosophy
+
+- **Python = Math**: compute returns, risk, allocations in Python. Never use an LLM for numeric calculations.
+- **LLM = Insight**: interpret data, synthesize news, produce textual recommendations.
+- **Human-in-the-Loop**: propose only; the user decides. No automatic trade execution.
+- **Memory First**: persist decisions with vector embeddings for later retrieval.
+- Package layout: `src/pis/`. New features: Schema → Code → Test → Integration; follow `TODO.md` Verifica criteria.
+- Before data-model or agent changes, read `docs/architecture.md` and `docs/schema.md` (see `AGENTS.md` for stack and commands).

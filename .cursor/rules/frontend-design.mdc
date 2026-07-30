@@ -1,0 +1,12 @@
+---
+description: UI/frontend work — must read DESIGN.md first and follow its tokens
+globs: "**/*.html,**/*.css,**/*.scss,**/*.tsx,**/*.jsx,**/*.vue,**/templates/**,**/static/**,**/frontend/**,**/dashboard/**"
+alwaysApply: false
+---
+
+# Frontend design
+
+- Before any UI change, read `DESIGN.md` (colors, typography, components at minimum).
+- Use only tokens and patterns from `DESIGN.md`; do not invent palette, font stacks, or radii outside the system.
+- Applies to Jinja2/static dashboard and any future SPA under the globs above.
+- After editing `DESIGN.md`, run: `npx @google/design.md lint DESIGN.md`.

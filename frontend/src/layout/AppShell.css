@@ -1,0 +1,48 @@
+/* DESIGN.md app-shell — nav-bar tokens + canvas bands. */
+
+.pis-app-shell {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--component-app-shell-bg);
+  color: var(--component-app-shell-text);
+  border-radius: var(--component-app-shell-rounded);
+  font-family: var(--type-body-md-family);
+  font-size: var(--type-body-md-size);
+  font-weight: var(--type-body-md-weight);
+  line-height: var(--type-body-md-line-height);
+  letter-spacing: var(--type-body-md-letter-spacing);
+}
+
+.pis-app-shell__bands {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background-color: var(--color-canvas-dark);
+}
+
+/* Product page titles stay at heading-md scale (not marketing display sizes). */
+.pis-app-shell .pis-app-shell__page-title {
+  font-family: var(--type-heading-md-family);
+  font-size: var(--type-heading-md-size);
+  font-weight: var(--type-heading-md-weight);
+  line-height: var(--type-heading-md-line-height);
+  letter-spacing: var(--type-heading-md-letter-spacing);
+  margin: 0 0 var(--spacing-md);
+}
+
+.pis-app-shell .pis-surface-band--dark .pis-app-shell__page-title {
+  color: var(--color-on-dark);
+}
+
+.pis-app-shell .pis-surface-band--light .pis-app-shell__page-title {
+  color: var(--color-ink);
+}
+
+.pis-app-shell__content {
+  flex: 1;
+  max-width: 1200px;
+  width: 100%;
+  margin: 0 auto;
+}

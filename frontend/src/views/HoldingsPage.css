@@ -1,0 +1,163 @@
+/* Holdings catalogue — DESIGN.md tokens only (light work surface + dark intro). */
+
+.pis-holdings__lede {
+  margin: 0 0 var(--spacing-xl);
+}
+
+.pis-holdings__meta {
+  font-family: var(--font-body);
+  font-size: var(--type-body-sm-size);
+  font-weight: var(--type-body-sm-weight);
+  line-height: var(--type-body-sm-line-height);
+  margin: 0;
+  color: var(--color-on-dark-mute);
+}
+
+.pis-holdings__section-title {
+  font-family: var(--type-heading-sm-family);
+  font-size: var(--type-heading-sm-size);
+  font-weight: var(--type-heading-sm-weight);
+  line-height: var(--type-heading-sm-line-height);
+  letter-spacing: var(--type-heading-sm-letter-spacing);
+  margin: 0 0 var(--spacing-md);
+  color: var(--color-ink);
+}
+
+.pis-holdings__form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: var(--spacing-lg);
+  align-items: end;
+  margin: 0 0 var(--spacing-lg);
+}
+
+.pis-holdings__form-actions {
+  display: flex;
+  align-items: flex-end;
+}
+
+.pis-holdings__status {
+  font-family: var(--font-body);
+  font-size: var(--type-body-sm-size);
+  font-weight: var(--type-body-sm-weight);
+  line-height: var(--type-body-sm-line-height);
+  margin: 0 0 var(--spacing-xl);
+}
+
+.pis-holdings__status--ok {
+  color: var(--color-accent-green-text);
+}
+
+.pis-holdings__status--error {
+  color: var(--color-accent-danger);
+}
+
+.pis-holdings__table-section {
+  margin-top: var(--spacing-xxl);
+  padding-top: var(--spacing-xxl);
+  border-top: 1px solid var(--color-hairline-light);
+}
+
+.pis-holdings__table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0;
+}
+
+.pis-holdings__table th,
+.pis-holdings__table td {
+  text-align: left;
+  padding: var(--spacing-md) var(--spacing-sm) var(--spacing-md) 0;
+  font-family: var(--font-body);
+  font-size: var(--type-body-sm-size);
+  font-weight: var(--type-body-sm-weight);
+  line-height: var(--type-body-sm-line-height);
+  border-bottom: 1px solid var(--color-hairline-light);
+  vertical-align: middle;
+}
+
+.pis-holdings__table th {
+  color: var(--color-mute);
+  font-weight: 600;
+  letter-spacing: 0.16px;
+}
+
+.pis-holdings__table td {
+  color: var(--color-ink);
+}
+
+.pis-holdings__sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.pis-holdings__import-section {
+  margin-top: var(--spacing-xxl);
+  padding-top: var(--spacing-xxl);
+  border-top: 1px solid var(--color-hairline-light);
+}
+
+.pis-holdings__import-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-lg);
+  align-items: flex-end;
+  margin: 0 0 var(--spacing-lg);
+}
+
+.pis-holdings__file-label {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-xs);
+  min-width: 220px;
+  flex: 1 1 240px;
+}
+
+.pis-holdings__file-label-text {
+  font-family: var(--font-body);
+  font-size: var(--type-body-sm-size);
+  font-weight: 600;
+  line-height: var(--type-body-sm-line-height);
+  letter-spacing: 0.16px;
+  color: var(--color-mute);
+}
+
+.pis-holdings__file-input {
+  font-family: var(--font-body);
+  font-size: var(--type-body-md-size);
+  font-weight: var(--type-body-md-weight);
+  line-height: var(--type-body-md-line-height);
+  color: var(--color-ink);
+  background: var(--color-canvas-light);
+  border: 1px solid var(--color-hairline-light);
+  border-radius: var(--radius-md);
+  padding: 14px 16px;
+  min-height: 56px;
+}
+
+.pis-holdings__import-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-sm);
+  align-items: center;
+}
+
+.pis-holdings__import-report {
+  margin: 0 0 var(--spacing-xl);
+}
+
+.pis-holdings__import-errors {
+  margin: var(--spacing-lg) 0 0;
+  padding-left: var(--spacing-xl);
+  font-family: var(--font-body);
+  font-size: var(--type-body-sm-size);
+  line-height: var(--type-body-sm-line-height);
+  color: var(--color-accent-deep-red);
+}

@@ -1,0 +1,173 @@
+/* Metrics read path — DESIGN.md tokens only; display of Analytics JSON. */
+
+.pis-metrics__lede {
+  margin: 0 0 var(--spacing-xl);
+}
+
+.pis-metrics__meta {
+  font-family: var(--font-body);
+  font-size: var(--type-body-sm-size);
+  font-weight: var(--type-body-sm-weight);
+  line-height: var(--type-body-sm-line-height);
+  margin: 0 0 var(--spacing-lg);
+}
+
+.pis-surface-band--dark .pis-metrics__meta {
+  color: var(--color-on-dark-mute);
+}
+
+.pis-surface-band--light .pis-metrics__meta {
+  color: var(--color-mute);
+}
+
+.pis-metrics__section {
+  margin-top: var(--spacing-xxl);
+}
+
+.pis-metrics__section-title {
+  font-family: var(--type-heading-sm-family);
+  font-size: var(--type-heading-sm-size);
+  font-weight: var(--type-heading-sm-weight);
+  line-height: var(--type-heading-sm-line-height);
+  letter-spacing: var(--type-heading-sm-letter-spacing);
+  margin: 0 0 var(--spacing-md);
+  color: var(--color-on-dark);
+}
+
+.pis-metrics__section-title--light {
+  color: var(--color-ink);
+}
+
+.pis-metrics__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: var(--spacing-lg);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pis-metrics__metric {
+  padding: var(--spacing-lg);
+  background-color: var(--color-surface-elevated);
+  border-radius: var(--rounded-lg);
+}
+
+.pis-metrics__metric-label {
+  display: block;
+  font-family: var(--font-body);
+  font-size: var(--type-caption-size);
+  font-weight: var(--type-caption-weight);
+  line-height: var(--type-caption-line-height);
+  color: var(--color-on-dark-mute);
+  margin-bottom: var(--spacing-sm);
+}
+
+.pis-metrics__metric-value {
+  display: block;
+  font-family: var(--font-display);
+  font-size: var(--type-heading-sm-size);
+  font-weight: var(--type-heading-sm-weight);
+  line-height: var(--type-heading-sm-line-height);
+  color: var(--color-on-dark);
+}
+
+.pis-metrics__charts {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--spacing-lg);
+}
+
+@media (min-width: 768px) {
+  .pis-metrics__charts {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.pis-metrics__exposure-group {
+  margin-top: var(--spacing-xxl);
+}
+
+.pis-metrics__exposure-group:first-of-type {
+  margin-top: var(--spacing-xl);
+}
+
+.pis-metrics__exposure-title {
+  font-family: var(--font-body);
+  font-size: var(--type-body-md-size);
+  font-weight: 600;
+  line-height: var(--type-body-md-line-height);
+  letter-spacing: var(--type-body-md-letter-spacing);
+  color: var(--color-ink);
+  margin: 0 0 var(--spacing-md);
+}
+
+.pis-metrics__table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0;
+}
+
+.pis-metrics__table th,
+.pis-metrics__table td {
+  text-align: left;
+  padding: var(--spacing-md) var(--spacing-sm) var(--spacing-md) 0;
+  font-family: var(--font-body);
+  font-size: var(--type-body-sm-size);
+  font-weight: var(--type-body-sm-weight);
+  line-height: var(--type-body-sm-line-height);
+  border-bottom: 1px solid var(--color-hairline-light);
+}
+
+.pis-metrics__table th {
+  color: var(--color-mute);
+  font-weight: 600;
+  letter-spacing: 0.16px;
+}
+
+.pis-metrics__table td {
+  color: var(--color-ink);
+}
+
+.pis-metrics__corr-wrap {
+  overflow-x: auto;
+  margin-top: var(--spacing-md);
+}
+
+.pis-metrics__table--corr th,
+.pis-metrics__table--corr td {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  padding-right: var(--spacing-md);
+}
+
+.pis-metrics__table--corr th:first-child,
+.pis-metrics__table--corr td:first-child {
+  text-align: left;
+  position: sticky;
+  left: 0;
+  background-color: var(--color-canvas-dark);
+}
+
+.pis-surface-band--light .pis-metrics__table--corr th:first-child,
+.pis-surface-band--light .pis-metrics__table--corr td:first-child {
+  background-color: var(--color-canvas-light);
+}
+
+.pis-metrics__depth-block {
+  margin-top: var(--spacing-xl);
+}
+
+.pis-metrics__depth-block:first-of-type {
+  margin-top: var(--spacing-md);
+}
+
+.pis-metrics__depth-subtitle {
+  font-family: var(--font-body);
+  font-size: var(--type-body-md-size);
+  font-weight: 600;
+  line-height: var(--type-body-md-line-height);
+  letter-spacing: var(--type-body-md-letter-spacing);
+  color: var(--color-on-dark);
+  margin: 0 0 var(--spacing-md);
+}

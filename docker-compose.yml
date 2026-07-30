@@ -1,0 +1,81 @@
+services:
+  db:
+    image: timescale/timescaledb-ha:pg16
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-pis}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-pis_dev_password}
+      POSTGRES_DB: ${POSTGRES_DB:-pis}
+    ports:
+      - "${POSTGRES_PORT:-5433}:5432"
+    volumes:
+      - pis_pgdata:/home/postgres/pgdata/data
+      - ./docker/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # One-shot MarketAgent fetch (profile: fetch). Does not run with plain `docker compose up -d`.
+  # Example: FETCH_TICKER=SPY FETCH_PERIOD=5d docker compose --profile fetch run --rm fetch-prices
+  fetch-prices:
+    profiles: ["fetch"]
+    image: python:3.11-slim
+    working_dir: /app
+    volumes:
+      - .:/app
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql+psycopg2://${POSTGRES_USER:-pis}:${POSTGRES_PASSWORD:-pis_dev_password}@db:5432/${POSTGRES_DB:-pis}
+      FETCH_TICKER: ${FETCH_TICKER:-SPY}
+      FETCH_PERIOD: ${FETCH_PERIOD:-5d}
+      FETCH_ASSET_TYPE: ${FETCH_ASSET_TYPE:-STOCK}
+      FETCH_DRY_RUN: ${FETCH_DRY_RUN:-0}
+    command:
+      - sh
+      - -c
+      - |
+        set -e
+        pip install -e . -q
+        extra=""
+        if [ "$$FETCH_DRY_RUN" = "1" ]; then
+          extra="--dry-run"
+        fi
+        python scripts/fetch_prices.py "$$FETCH_TICKER" --period "$$FETCH_PERIOD" --type "$$FETCH_ASSET_TYPE" $$extra
+
+  # One-shot metrics + alert evaluation (profile: alerts). Notify only — no holdings mutation.
+  # Example: docker compose --profile alerts run --rm run-alerts
+  #          ALERTS_PORTFOLIO_ID=default docker compose --profile alerts run --rm run-alerts
+  #          ALERTS_DRY_RUN=1 docker compose --profile alerts run --rm run-alerts
+  run-alerts:
+    profiles: ["alerts"]
+    image: python:3.11-slim
+    working_dir: /app
+    volumes:
+      - .:/app
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql+psycopg2://${POSTGRES_USER:-pis}:${POSTGRES_PASSWORD:-pis_dev_password}@db:5432/${POSTGRES_DB:-pis}
+      ALERTS_PORTFOLIO_ID: ${ALERTS_PORTFOLIO_ID:-}
+      ALERTS_DRY_RUN: ${ALERTS_DRY_RUN:-0}
+    command:
+      - sh
+      - -c
+      - |
+        set -e
+        pip install -e . -q
+        args=""
+        if [ -n "$$ALERTS_PORTFOLIO_ID" ]; then
+          args="--portfolio-id $$ALERTS_PORTFOLIO_ID"
+        fi
+        if [ "$$ALERTS_DRY_RUN" = "1" ]; then
+          args="$$args --dry-run"
+        fi
+        python scripts/run_alerts.py $$args
+
+volumes:
+  pis_pgdata:

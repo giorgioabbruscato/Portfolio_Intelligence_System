@@ -1,0 +1,12 @@
+---
+description: Secret hygiene, no hardcoded credentials, HITL-safe mutations
+alwaysApply: true
+---
+
+# Security
+
+- Do not read or paste `.env` contents, API keys, or connection passwords into chat or commits.
+- Never hardcode secrets; load config via pydantic-settings (`src/pis/config.py`). Placeholders only in `.env.example`.
+- Do not commit `.env`, credential files, private keys (`.pem`), or similar.
+- No trade execution; do not mutate holdings outside documented HITL confirm paths.
+- Never use an LLM for numeric calculations (returns, risk, allocations).

@@ -1,0 +1,46 @@
+/* Local API key settings — DESIGN.md text-input / button tokens only. */
+
+.pis-api-key-settings {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-md);
+  max-width: 28rem;
+}
+
+.pis-api-key-settings__title {
+  margin: 0;
+  font-family: var(--type-heading-sm-family);
+  font-size: var(--type-heading-sm-size);
+  font-weight: var(--type-heading-sm-weight);
+  line-height: var(--type-heading-sm-line-height);
+  color: var(--color-ink);
+}
+
+.pis-api-key-settings__help {
+  margin: 0;
+  font-family: var(--type-body-sm-family);
+  font-size: var(--type-body-sm-size);
+  font-weight: var(--type-body-sm-weight);
+  line-height: var(--type-body-sm-line-height);
+  color: var(--color-mute);
+}
+
+.pis-api-key-settings__help code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.92em;
+}
+
+.pis-api-key-settings__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-sm);
+}
+
+.pis-api-key-settings__status {
+  margin: 0;
+  font-family: var(--type-body-sm-family);
+  font-size: var(--type-body-sm-size);
+  font-weight: var(--type-body-sm-weight);
+  line-height: var(--type-body-sm-line-height);
+  color: var(--color-accent-green-text);
+}

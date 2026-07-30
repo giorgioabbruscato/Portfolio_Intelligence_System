@@ -1,0 +1,59 @@
+/**
+ * Empty state notice — DESIGN.md tokens only.
+ * Light catalogue: surface-soft + hairline-light (feature-card-light rhythm).
+ * Dark storytelling: surface-elevated on canvas-dark (feature-card-dark).
+ * No drop shadows; elevation via surface luminance only.
+ */
+
+.pis-empty-state {
+  box-sizing: border-box;
+  margin: 0;
+  padding: var(--spacing-xxl);
+  border-radius: var(--rounded-lg);
+}
+
+.pis-empty-state--light {
+  background-color: var(--color-surface-soft);
+  border: 1px solid var(--color-hairline-light);
+  color: var(--color-ink);
+}
+
+.pis-empty-state--dark {
+  background-color: var(--color-surface-elevated);
+  border: 1px solid var(--color-hairline-dark);
+  color: var(--color-on-dark);
+}
+
+.pis-empty-state__title {
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: var(--type-body-md-bold-size);
+  font-weight: var(--type-body-md-bold-weight);
+  line-height: var(--type-body-md-bold-line-height);
+  letter-spacing: var(--type-body-md-bold-letter-spacing);
+}
+
+.pis-empty-state--light .pis-empty-state__title {
+  color: var(--color-ink);
+}
+
+.pis-empty-state--dark .pis-empty-state__title {
+  color: var(--color-on-dark);
+}
+
+.pis-empty-state__description {
+  margin: var(--spacing-sm) 0 0;
+  font-family: var(--font-body);
+  font-size: var(--type-body-md-size);
+  font-weight: var(--type-body-md-weight);
+  line-height: var(--type-body-md-line-height);
+  letter-spacing: var(--type-body-md-letter-spacing);
+}
+
+.pis-empty-state--light .pis-empty-state__description {
+  color: var(--color-mute);
+}
+
+.pis-empty-state--dark .pis-empty-state__description {
+  color: var(--color-on-dark-mute);
+}

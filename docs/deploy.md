@@ -1,0 +1,127 @@
+# Deploy checklist
+
+Operator guide for running Portfolio Intelligence System beyond a laptop.  
+**Proposals only — no automatic trade execution.** There is no `/trade`, `/order`, or `execute_trade` path; advise / confirm / reject never mutate holdings.
+
+This page complements [README_SETUP.md](../README_SETUP.md) (DB bootstrap, backup/restore) and [configuration.md](configuration.md) (env knobs). End-user HITL notes: [user-guide.md](user-guide.md).
+
+---
+
+## Pre-flight checklist
+
+Use this before exposing the API (or SPA) on a shared host. Secrets stay in local `.env` only — copy from [`.env.example`](../.env.example); never commit real keys.
+
+| # | Area | Check | Notes |
+|---|------|--------|--------|
+| 1 | **DB** | Postgres (TimescaleDB + PGVector) is up and healthy | `docker compose up -d` then `docker compose ps` → `healthy`. See [README_SETUP.md](../README_SETUP.md). |
+| 2 | **Migrations** | Schema at Alembic head | From repo root (venv active): `alembic upgrade head`. After wipe/restore, re-run when the dump does not already match this checkout. |
+| 3 | **Env / secrets** | `.env` present; placeholders replaced only locally | `DATABASE_URL`, `POSTGRES_*` / `DB_*` match Compose. Prefer strong `POSTGRES_PASSWORD` outside laptop defaults. |
+| 4 | **`PIS_API_KEY`** | Set a strong shared key for any non-local exposure | Empty = open local mode. When set, write/advise routes require `X-API-Key`. `/health` stays public. SPA: `VITE_PIS_API_KEY` mirrors the same value (never commit). |
+| 5 | **LLM / embeddings providers** | Choose safe defaults or real providers deliberately | Local/CI: `EMBEDDING_PROVIDER=fake`, `LLM_PROVIDER=stub` (no `OPENAI_API_KEY`). Production insight: `openai` + key only in `.env`. Mismatch of embedding dimensions ↔ PGVector is an operator responsibility ([schema.md](schema.md)). |
+| 6 | **No trade** | Confirm product boundaries | No order placement, no auto-rebalance, no broker `place_order`. Holdings change only via explicit CRUD / CSV import confirm / broker sync **confirm**. |
+| 7 | **Rate limit** | Enable write/advise limits when exposed | Example: `RATE_LIMIT_REQUESTS=60`, `RATE_LIMIT_WINDOW_SECONDS=60`. `GET /health` is never limited. |
+| 8 | **CORS / SPA** | Origins and static serve match how you host | `CORS_ORIGINS` lists the browser origin(s). Optional: `SERVE_FRONTEND=true` after `npm run build` in `frontend/`. |
+| 9 | **Reverse proxy** | TLS + proxy in front of uvicorn | Terminate TLS at nginx/Caddy/Traefik; proxy to `127.0.0.1:8000` (or container). Forward `/health` for probes. |
+| 10 | **Backup** | Schedule logical dumps | [README_SETUP.md § Backup and restore](../README_SETUP.md#backup-and-restore); treat dumps like secrets. |
+
+---
+
+## Compose (DB + optional jobs)
+
+The default [docker-compose.yml](../docker-compose.yml) runs **Postgres only** (`db`). Application processes (API, Vite) usually run on the host or a separate image you own.
+
+```bash
+cp .env.example .env   # edit secrets locally
+docker compose up -d
+docker compose ps      # wait until healthy
+alembic upgrade head
+```
+
+Optional one-shot profiles (still HITL / notify-only — no trades):
+
+| Profile | Purpose |
+|---------|---------|
+| `fetch` | `scripts/fetch_prices.py` (MarketAgent OHLCV upsert) |
+| `alerts` | `scripts/run_alerts.py` (evaluate/notify; never mutates holdings) |
+
+Example: `FETCH_TICKER=SPY docker compose --profile fetch run --rm fetch-prices`.
+
+### Production-oriented notes
+
+- Do **not** publish Postgres to the public internet. Bind the host port only on localhost, or omit host ports and attach the API container to the Compose network.
+- Override `POSTGRES_PASSWORD` (and matching `DATABASE_URL`) away from the laptop default `pis_dev_password`.
+- Keep a named volume (`pis_pgdata`) and a tested restore path before go-live.
+- A full “API in Compose” stack is optional: mount/build the app image yourself, set `DATABASE_URL` to `…@db:5432/…`, and keep the same env checklist above. PIS does not ship a mandatory prod app service in Compose today.
+
+---
+
+## App process (uvicorn)
+
+From the repo root with the venv active and `.env` loaded:
+
+```bash
+pip install -e ".[dev]" -c requirements.lock
+alembic upgrade head
+uvicorn pis.api.main:app --host 127.0.0.1 --port 8000
+```
+
+- Bind to `127.0.0.1` when a reverse proxy terminates TLS on `:443`.
+- Probe: `GET /health` (public; no API key; not rate-limited).
+- Write/advise clients send `X-API-Key: <PIS_API_KEY>` when the gate is on.
+
+SPA options:
+
+1. Dev: Vite (`frontend/`) with `VITE_API_BASE_URL` pointing at the API.
+2. Same origin: build `frontend/dist`, set `SERVE_FRONTEND=true`, open the mounted `/app` path.
+
+---
+
+## Reverse proxy (sketch)
+
+Minimal nginx sketch (TLS certs and hardening are site-specific):
+
+```nginx
+# TLS termination omitted — use certbot / your usual pattern
+server {
+    listen 443 ssl http2;
+    server_name pis.example.com;
+
+    location / {
+        proxy_pass http://127.0.0.1:8000;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+}
+```
+
+Caddy equivalent idea: `reverse_proxy 127.0.0.1:8000` with automatic HTTPS. Ensure WebSocket upgrades only if you add them later (MVP HTTP is enough).
+
+---
+
+## Env knobs that matter for deploy
+
+| Knob | Deploy expectation |
+|------|-------------------|
+| `DATABASE_URL` | Reachable Postgres with Timescale + `vector` |
+| `PIS_API_KEY` | Non-empty outside trusted laptop |
+| `PIS_MULTI_USER` | `false` unless you need per-user ownership |
+| `EMBEDDING_PROVIDER` / `LLM_PROVIDER` | `fake`/`stub` without keys; `openai` only with `OPENAI_API_KEY` in `.env` |
+| `RATE_LIMIT_REQUESTS` | `> 0` when the API is reachable beyond localhost |
+| `CORS_ORIGINS` | Exact browser origins (no `*` with credentials workflows) |
+| `BROKER_*` | Placeholders only in repo; live credentials never in git — sync is preview→confirm, never place order |
+
+Full table: [configuration.md](configuration.md).
+
+---
+
+## HITL / no-trade confirmation
+
+Before calling a deployment “done”:
+
+- [ ] No route documents or enables automatic trade / order execution.
+- [ ] Advise → accept/reject → outcome does not change holding quantities.
+- [ ] Broker sync: preview read-only; confirm updates PIS holdings only (no broker orders).
+- [ ] Alerts notify only — no auto-rebalance.
+
+Architecture boundaries: [architecture.md](architecture.md). User-facing reminder: [user-guide.md](user-guide.md#hitl-reminder).

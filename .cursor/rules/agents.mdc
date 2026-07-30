@@ -1,0 +1,27 @@
+---
+description: Agent boundaries — Market/Analytics no LLM; Advisor synthesis; Journal memory
+globs: src/pis/agents/**
+alwaysApply: false
+---
+
+# Agents
+
+## Market (`agents/market/`)
+
+- Fetch and store prices via `PriceFetcher`; upsert assets; persist OHLCV.
+- No LLM / LangChain imports or calls.
+
+## Analytics (`agents/analytics/`)
+
+- Pure Python/Pandas/NumPy: returns, volatility, Sharpe, drawdown, exposures.
+- Persist `metrics_snapshot`. No LLM / LangChain.
+
+## Advisor (`agents/advisor/`)
+
+- Structured text proposals only. Numbers in prompts come from Analytics (and DB), never recalculated by the LLM.
+- No trade execution or holdings mutation.
+
+## Journal (`agents/journal/`)
+
+- Embed + save decisions; similarity search via PGVector; update `outcome_json` after user outcome.
+- Embeddings for memory only — not for numeric analytics.

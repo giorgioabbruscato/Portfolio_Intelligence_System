@@ -1,0 +1,3 @@
+ticker,quantity,avg_cost,portfolio_id
+VWCE,10.5,80.25,default
+AAPL,2,190.0,alpha
