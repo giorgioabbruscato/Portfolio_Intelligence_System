@@ -78,3 +78,40 @@ def test_fetch_and_store_persists_ohlcv_with_asset_id(fetch_session) -> None:
     assert [row.close for row in stored] == [Decimal("105.000000"), Decimal("111.000000")]
     count = fetch_session.scalar(select(func.count()).select_from(MarketPrice))
     assert count == 2
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize(
+    ("ticker", "asset_type"),
+    [
+        ("tlt", AssetType.BOND),
+        ("btc-usd", AssetType.CRYPTO),
+    ],
+)
+def test_fetch_and_store_bond_and_crypto_via_adapter(
+    fetch_session,
+    ticker: str,
+    asset_type: AssetType,
+) -> None:
+    bars = [
+        OhlcvBar(
+            time=datetime(2024, 6, 1, 15, 0, tzinfo=UTC),
+            open=Decimal("10"),
+            high=Decimal("11"),
+            low=Decimal("9"),
+            close=Decimal("10.5"),
+            volume=Decimal("500"),
+        ),
+    ]
+    agent = MarketAgent(fetch_session, price_fetcher=_FakeFetcher(bars))
+
+    stored = agent.fetch_and_store(ticker, "5d", asset_type=asset_type)
+
+    assert len(stored) == 1
+    asset = fetch_session.scalar(
+        select(Asset).where(Asset.ticker == ticker.strip().upper())
+    )
+    assert asset is not None
+    assert asset.type is asset_type
+    assert stored[0].asset_id == asset.id
+    assert stored[0].close == Decimal("10.500000")

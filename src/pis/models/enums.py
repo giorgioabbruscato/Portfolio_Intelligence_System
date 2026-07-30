@@ -8,6 +8,8 @@ class AssetType(StrEnum):
 
     ETF = "ETF"
     STOCK = "STOCK"
+    BOND = "BOND"
+    CRYPTO = "CRYPTO"
     CASH = "CASH"
 
 

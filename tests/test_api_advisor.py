@@ -18,6 +18,7 @@ from pis.models.base import Base
 from pis.models.enums import AssetType
 from pis.models.holding import Holding
 from pis.models.portfolio import DEFAULT_PORTFOLIO_ID, Portfolio
+from pis.models.user import User
 
 
 def test_get_advisor_agent_uses_llm_factory(monkeypatch) -> None:
@@ -40,7 +41,7 @@ def test_advise_returns_proposal_without_mutating_holdings() -> None:
         poolclass=StaticPool,
     )
     Base.metadata.create_all(
-        engine, tables=[Portfolio.__table__, Asset.__table__, Holding.__table__]
+        engine, tables=[User.__table__, Portfolio.__table__, Asset.__table__, Holding.__table__]
     )
     factory = sessionmaker(bind=engine, autoflush=False, autocommit=False)
     session = factory()

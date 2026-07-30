@@ -13,7 +13,7 @@ from pis.models.portfolio import DEFAULT_PORTFOLIO_ID
 ROOT = Path(__file__).resolve().parents[1]
 HOLDINGS_PORTFOLIO_REVISION = "a1b2c3d4e5f6"
 PORTFOLIOS_REVISION = "b7c8d9e0f1a2"
-HEAD_REVISION = "j5k6l7m8n9o0"
+HEAD_REVISION = "l7m8n9o0p1q2"
 
 
 def _drop_app_schema(engine) -> None:
@@ -26,6 +26,8 @@ def _drop_app_schema(engine) -> None:
         conn.execute(text("DROP TABLE IF EXISTS journal_entries CASCADE"))
         conn.execute(text("DROP TABLE IF EXISTS metrics_snapshot CASCADE"))
         conn.execute(text("DROP TABLE IF EXISTS portfolios CASCADE"))
+        conn.execute(text("DROP TABLE IF EXISTS audit_log CASCADE"))
+        conn.execute(text("DROP TABLE IF EXISTS users CASCADE"))
         conn.execute(text("DROP TABLE IF EXISTS news_items CASCADE"))
         conn.execute(text("DROP TABLE IF EXISTS fundamentals_snapshots CASCADE"))
         conn.execute(text("DROP TABLE IF EXISTS assets CASCADE"))
@@ -84,7 +86,7 @@ def test_alembic_upgrade_head_seeds_default_and_keeps_legacy_holdings() -> None:
         with engine.connect() as conn:
             default_row = conn.execute(
                 text(
-                    "SELECT id, name, base_currency, cash_balance, benchmark_ticker "
+                    "SELECT id, name, base_currency, cash_balance, benchmark_ticker, owner_user_id "
                     "FROM portfolios WHERE id = :id"
                 ),
                 {"id": DEFAULT_PORTFOLIO_ID},
@@ -94,8 +96,19 @@ def test_alembic_upgrade_head_seeds_default_and_keeps_legacy_holdings() -> None:
             assert default_row["base_currency"] == "EUR"
             assert default_row["cash_balance"] == 0 or float(default_row["cash_balance"]) == 0.0
             assert default_row["benchmark_ticker"] is None
+            assert default_row["owner_user_id"] is None
             portfolio_cols = {c["name"] for c in inspector.get_columns("portfolios")}
             assert "benchmark_ticker" in portfolio_cols
+            assert "owner_user_id" in portfolio_cols
+            assert "users" in inspector.get_table_names()
+            assert "audit_log" in inspector.get_table_names()
+            audit_cols = {c["name"] for c in inspector.get_columns("audit_log")}
+            assert {"user_id", "action", "created_at"} <= audit_cols
+            audit_fk = next(
+                fk for fk in inspector.get_foreign_keys("audit_log")
+                if fk["referred_table"] == "users"
+            )
+            assert audit_fk["name"] == "fk_audit_log_user_id"
 
             portfolio_id = conn.execute(
                 text("SELECT portfolio_id FROM holdings WHERE id = :id"),

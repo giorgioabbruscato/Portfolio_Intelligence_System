@@ -41,3 +41,30 @@ def test_upsert_asset_does_not_duplicate_ticker(market_session) -> None:
     assert first.ticker == "AAPL"
     count = market_session.scalar(select(func.count()).select_from(Asset))
     assert count == 1
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize(
+    ("ticker", "asset_type", "currency", "sector"),
+    [
+        ("TLT", AssetType.BOND, "USD", "Fixed Income"),
+        ("BTC-USD", AssetType.CRYPTO, "USD", "Crypto"),
+    ],
+)
+def test_upsert_asset_accepts_bond_and_crypto(
+    market_session,
+    ticker: str,
+    asset_type: AssetType,
+    currency: str,
+    sector: str,
+) -> None:
+    agent = MarketAgent(market_session)
+
+    asset = agent.upsert_asset(ticker, asset_type, currency=currency, sector=sector)
+    again = agent.upsert_asset(ticker.lower(), asset_type, currency=currency)
+
+    assert asset.id == again.id
+    assert asset.ticker == ticker.upper()
+    assert asset.type is asset_type
+    assert asset.currency == currency
+    assert asset.sector == sector

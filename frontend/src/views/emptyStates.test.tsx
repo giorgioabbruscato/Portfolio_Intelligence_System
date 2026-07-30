@@ -58,6 +58,9 @@ function mockEmptyPortfolioApi() {
     ) {
       return Promise.resolve(jsonResponse({ results: [] }))
     }
+    if (url.includes('/alerts/rules') || url.includes('/alerts/events')) {
+      return Promise.resolve(jsonResponse([]))
+    }
     return Promise.resolve(jsonResponse({ detail: 'not mocked' }, 500))
   })
 }
@@ -173,6 +176,18 @@ describe('Empty states (§17.4 DESIGN.md)', () => {
     })
     expect(screen.getByTestId('decisions-timeline-empty')).toHaveTextContent(
       emptyCopy.decisions.timelineEmptyTitle,
+    )
+    assertNoOrderExecutionUi()
+
+    fireEvent.click(screen.getByRole('link', { name: /^alerts$/i }))
+    await waitFor(() => {
+      expect(screen.getByTestId('alerts-rules-empty')).toBeInTheDocument()
+    })
+    expect(screen.getByTestId('alerts-rules-empty')).toHaveTextContent(
+      emptyCopy.alerts.rulesEmptyTitle,
+    )
+    expect(screen.getByTestId('alerts-events-empty')).toHaveTextContent(
+      emptyCopy.alerts.eventsEmptyTitle,
     )
     assertNoOrderExecutionUi()
   })

@@ -20,17 +20,44 @@ Then follow the reading order below for your role.
 | Document | One-line purpose |
 |----------|------------------|
 | [README.md](../README.md) | Project overview, philosophy, and quick start for the MVP. |
-| [README_SETUP.md](../README_SETUP.md) | Docker Compose DB bootstrap (TimescaleDB + PGVector) and health checks. |
+| [README_SETUP.md](../README_SETUP.md) | Docker Compose DB bootstrap (TimescaleDB + PGVector), health checks, backup/restore + Alembic. |
 | [AGENTS.md](../AGENTS.md) | Coding-agent guidance: philosophy, canonical commands, and TODO workflow. |
 | [DESIGN.md](../DESIGN.md) | UI design system (tokens, typography, components) for the React SPA. |
-| [architecture.md](architecture.md) | System philosophy, stack, agents, data/API flow, and HITL boundaries. |
+| [architecture.md](architecture.md) | System philosophy (+ §30 checklist), stack, agents, data/API flow §12–§29, and HITL boundaries. |
 | [schema.md](schema.md) | Database enums, tables, FK rules, and embedding-dimension notes. |
 | [configuration.md](configuration.md) | Env / Settings knobs, fetch CLI, analytics code defaults, secret hygiene. |
 | [agents.md](agents.md) | Per-agent I/O, protocols, test fakes, isolation, HITL. |
 | [api.md](api.md) | HTTP method/path matrix, auth, DB/HITL effects (no trade routes). |
-| [contributing.md](contributing.md) | Schema→Code→Test→Integration, canonical commands, first-change checklist. |
+| [user-guide.md](user-guide.md) | End-user HITL guide (SPA pages, walkthrough, practical `X-API-Key` / public `/health`, proposals only; expanded in §31). |
+| [deploy.md](deploy.md) | Production readiness checklist: Compose DB, migrations, `PIS_API_KEY`, LLM/embeddings, reverse proxy, no trade. |
+| [contributing.md](contributing.md) | Schema→Code→Test→Integration, canonical commands, product DoD (pytest + CI without OpenAI key). |
+
+## Holdings CSV format (§26)
+
+Pure parser (no DB writes): `pis.services.holdings_csv.parse_holdings_csv` (`src/pis/services/holdings_csv.py`). Apply / dry-run import is a separate HITL API step (see upcoming `POST /holdings/import` in [api.md](api.md)).
+
+| Column | Required | Notes |
+|--------|----------|--------|
+| `ticker` | yes | Non-empty; normalized to uppercase; max 32 chars |
+| `quantity` | yes | Number ≥ 0 |
+| `avg_cost` | yes | Number ≥ 0 |
+| `portfolio_id` | no | Alias `portfolio` accepted; omit to leave unset (caller may supply a default) |
+
+Header names are case-insensitive. Invalid data rows produce **per-row** errors; valid rows in the same file are still returned. Blank data lines are skipped. Example:
+
+```csv
+ticker,quantity,avg_cost,portfolio_id
+VWCE,10.5,80.25,default
+AAPL,2,190.0,alpha
+```
 
 ## Reading order
+
+### End user
+
+1. [user-guide.md](user-guide.md) — SPA pages, HITL walkthrough, practical `X-API-Key`, product limits (**proposals only — no automatic trades**)
+2. [README.md](../README.md#5-start-the-react-frontend-spa) — optional: where the SPA runs (`/app/` or Vite) after someone else started the stack
+3. [api.md](api.md) — optional: HTTP method/path names if you call the API instead of the SPA (still no trade routes)
 
 ### New contributor
 
@@ -47,12 +74,14 @@ Then follow the reading order below for your role.
 ### Operator (run / operate locally)
 
 1. [README.md](../README.md) — install, env, API/SPA quick start
-2. [README_SETUP.md](../README_SETUP.md) — start and verify Postgres
-3. [configuration.md](configuration.md) — env knobs, fetch profile, where secrets live
-4. [api.md](api.md) — endpoint matrix, `X-API-Key`, HITL effects (no trade)
-5. [architecture.md](architecture.md) — which agents own each step
-6. [schema.md](schema.md) — optional: understand stored metrics and journal data
-7. [agents.md](agents.md) — optional: which agent owns fetch vs math vs propose vs memory
+2. [README_SETUP.md](../README_SETUP.md) — start/verify Postgres; [backup/restore + Alembic](../README_SETUP.md#backup-and-restore)
+3. [deploy.md](deploy.md) — beyond laptop: Compose, migrations, `PIS_API_KEY`, LLM/embeddings, reverse proxy, no trade
+4. [configuration.md](configuration.md) — env knobs, fetch profile, where secrets live
+5. [user-guide.md](user-guide.md#backup--restore-operators) — short operator summary of backup/HITL boundaries; [deploy note](user-guide.md#deploy--beyond-laptop-operators)
+6. [api.md](api.md) — endpoint matrix, `X-API-Key`, HITL effects (no trade)
+7. [architecture.md](architecture.md) — which agents own each step
+8. [schema.md](schema.md) — optional: understand stored metrics and journal data
+9. [agents.md](agents.md) — optional: which agent owns fetch vs math vs propose vs memory
 
 ### Extending the code
 

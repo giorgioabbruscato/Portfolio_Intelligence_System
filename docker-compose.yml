@@ -45,5 +45,37 @@ services:
         fi
         python scripts/fetch_prices.py "$$FETCH_TICKER" --period "$$FETCH_PERIOD" --type "$$FETCH_ASSET_TYPE" $$extra
 
+  # One-shot metrics + alert evaluation (profile: alerts). Notify only — no holdings mutation.
+  # Example: docker compose --profile alerts run --rm run-alerts
+  #          ALERTS_PORTFOLIO_ID=default docker compose --profile alerts run --rm run-alerts
+  #          ALERTS_DRY_RUN=1 docker compose --profile alerts run --rm run-alerts
+  run-alerts:
+    profiles: ["alerts"]
+    image: python:3.11-slim
+    working_dir: /app
+    volumes:
+      - .:/app
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql+psycopg2://${POSTGRES_USER:-pis}:${POSTGRES_PASSWORD:-pis_dev_password}@db:5432/${POSTGRES_DB:-pis}
+      ALERTS_PORTFOLIO_ID: ${ALERTS_PORTFOLIO_ID:-}
+      ALERTS_DRY_RUN: ${ALERTS_DRY_RUN:-0}
+    command:
+      - sh
+      - -c
+      - |
+        set -e
+        pip install -e . -q
+        args=""
+        if [ -n "$$ALERTS_PORTFOLIO_ID" ]; then
+          args="--portfolio-id $$ALERTS_PORTFOLIO_ID"
+        fi
+        if [ "$$ALERTS_DRY_RUN" = "1" ]; then
+          args="$$args --dry-run"
+        fi
+        python scripts/run_alerts.py $$args
+
 volumes:
   pis_pgdata:

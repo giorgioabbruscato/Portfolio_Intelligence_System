@@ -10,11 +10,12 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from pis.api.deps import get_db_session, require_api_key, require_portfolio
+from pis.api.deps import get_current_user, get_db_session, require_api_key, require_portfolio
 from pis.models.alert_event import AlertEvent
 from pis.models.alert_rule import AlertRule
 from pis.models.enums import AlertMetric, AlertOperator
 from pis.models.portfolio import DEFAULT_PORTFOLIO_ID
+from pis.models.user import User
 
 router = APIRouter(prefix="/alerts", tags=["alerts"])
 
@@ -56,6 +57,7 @@ class AlertEventOut(BaseModel):
 @router.get("/rules", response_model=list[AlertRuleOut])
 def list_alert_rules(
     session: Annotated[Session, Depends(get_db_session)],
+    user: Annotated[User | None, Depends(get_current_user)],
     portfolio_id: str = Query(
         default=DEFAULT_PORTFOLIO_ID,
         min_length=1,
@@ -64,7 +66,7 @@ def list_alert_rules(
     ),
 ) -> list[AlertRule]:
     """List alert rules for a portfolio (read-only; notify thresholds only)."""
-    require_portfolio(session, portfolio_id)
+    require_portfolio(session, portfolio_id, owner=user)
     return list(
         session.scalars(
             select(AlertRule)
@@ -83,9 +85,10 @@ def list_alert_rules(
 def create_alert_rule(
     body: AlertRuleCreate,
     session: Annotated[Session, Depends(get_db_session)],
+    user: Annotated[User | None, Depends(get_current_user)],
 ) -> AlertRule:
     """Create an alert rule. Persist only — does not evaluate, trade, or mutate holdings."""
-    require_portfolio(session, body.portfolio_id)
+    require_portfolio(session, body.portfolio_id, owner=user)
     rule = AlertRule(
         portfolio_id=body.portfolio_id,
         metric=body.metric,
@@ -102,6 +105,7 @@ def create_alert_rule(
 @router.get("/events", response_model=list[AlertEventOut])
 def list_alert_events(
     session: Annotated[Session, Depends(get_db_session)],
+    user: Annotated[User | None, Depends(get_current_user)],
     portfolio_id: str = Query(
         default=DEFAULT_PORTFOLIO_ID,
         min_length=1,
@@ -110,7 +114,7 @@ def list_alert_events(
     ),
 ) -> list[AlertEvent]:
     """List recorded alert events for a portfolio (breaches only; no trade side effects)."""
-    require_portfolio(session, portfolio_id)
+    require_portfolio(session, portfolio_id, owner=user)
     return list(
         session.scalars(
             select(AlertEvent)

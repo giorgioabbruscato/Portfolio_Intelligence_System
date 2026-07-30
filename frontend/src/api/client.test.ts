@@ -1,10 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { advise } from './advise'
+import { listAlertEvents, listAlertRules } from './alerts'
 import { ApiError, createApiClient } from './client'
 import { confirmDecision, listDecisions, rejectDecision } from './decisions'
 import {
   createHolding,
   deleteHolding,
+  importHoldingsCsv,
   listHoldings,
   upsertHolding,
 } from './holdings'
@@ -13,7 +15,10 @@ import { getMetrics, getMetricsHistory } from './metrics'
 import { listPortfolios } from './portfolios'
 import type {
   AdviseResponse,
+  AlertEventOut,
+  AlertRuleOut,
   DecisionActionResponse,
+  HoldingImportReport,
   HoldingOut,
   JournalEntryOut,
   MetricsOut,
@@ -330,6 +335,104 @@ describe('api client fetch wrapper', () => {
     expect(rejectUrl).toBe('http://api.test/decisions/reject')
     expect(rejectInit.method).toBe('POST')
     expect(rejectInit.body).toBe(JSON.stringify(body))
+  })
+
+  it('listAlertRules GETs /alerts/rules with portfolio_id', async () => {
+    const rules: AlertRuleOut[] = [
+      {
+        id: 1,
+        portfolio_id: 'alpha',
+        metric: 'drawdown',
+        operator: 'lt',
+        threshold: -0.1,
+        active: true,
+        created_at: '2026-01-01T00:00:00Z',
+      },
+    ]
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse(rules))
+    const client = createApiClient({
+      baseUrl: 'http://api.test',
+      fetch: fetchMock as unknown as typeof fetch,
+    })
+
+    const result = await listAlertRules('alpha', client)
+
+    expect(result).toEqual(rules)
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit]
+    expect(url).toBe('http://api.test/alerts/rules?portfolio_id=alpha')
+    expect(init.method).toBe('GET')
+  })
+
+  it('listAlertEvents GETs /alerts/events with portfolio_id', async () => {
+    const events: AlertEventOut[] = [
+      {
+        id: 7,
+        rule_id: 1,
+        portfolio_id: 'alpha',
+        triggered_at: '2026-01-03T00:00:00Z',
+        metric_value: -0.2,
+        message: 'breach',
+      },
+    ]
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse(events))
+    const client = createApiClient({
+      baseUrl: 'http://api.test',
+      fetch: fetchMock as unknown as typeof fetch,
+    })
+
+    const result = await listAlertEvents('alpha', client)
+
+    expect(result).toEqual(events)
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit]
+    expect(url).toBe('http://api.test/alerts/events?portfolio_id=alpha')
+    expect(init.method).toBe('GET')
+  })
+
+  it('importHoldingsCsv POSTs multipart with dry_run query', async () => {
+    const report: HoldingImportReport = {
+      dry_run: true,
+      applied_count: 0,
+      planned_count: 1,
+      error_count: 0,
+      rows: [
+        {
+          line_number: 2,
+          status: 'planned',
+          ticker: 'VWCE',
+          portfolio_id: 'alpha',
+          quantity: 1,
+          avg_cost: 2,
+          holding_id: null,
+          message: null,
+        },
+      ],
+      errors: [],
+    }
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse(report))
+    const client = createApiClient({
+      baseUrl: 'http://api.test',
+      fetch: fetchMock as unknown as typeof fetch,
+    })
+    const file = new Blob(['ticker,quantity,avg_cost\nVWCE,1,2\n'], {
+      type: 'text/csv',
+    })
+
+    const result = await importHoldingsCsv(
+      file,
+      { dryRun: true, portfolioId: 'alpha', filename: 'holdings.csv' },
+      client,
+    )
+
+    expect(result).toEqual(report)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit]
+    expect(url).toContain('http://api.test/holdings/import?')
+    expect(url).toContain('dry_run=true')
+    expect(url).toContain('portfolio_id=alpha')
+    expect(init.method).toBe('POST')
+    expect(init.body).toBeInstanceOf(FormData)
+    const headers = new Headers(init.headers)
+    expect(headers.get('Content-Type')).toBeNull()
   })
 
   it('throws ApiError with status/body on non-OK responses', async () => {

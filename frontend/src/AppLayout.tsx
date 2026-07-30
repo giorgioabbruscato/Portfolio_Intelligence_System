@@ -23,6 +23,7 @@ export const APP_NAV_ITEMS: NavBarItem[] = [
   { id: 'metrics', label: 'Metrics', to: '/metrics' },
   { id: 'journal', label: 'Journal', to: '/journal' },
   { id: 'decisions', label: 'Decisions', to: '/decisions' },
+  { id: 'alerts', label: 'Alerts', to: '/alerts' },
 ]
 
 type AuthStatus =

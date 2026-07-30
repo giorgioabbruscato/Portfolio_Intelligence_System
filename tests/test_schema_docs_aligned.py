@@ -13,6 +13,7 @@ VERSIONS_DIR = ROOT / "alembic" / "versions"
 
 # Tables defined by SQLAlchemy models (exclude mixins / non-table modules).
 EXPECTED_TABLES = (
+    "users",
     "portfolios",
     "assets",
     "holdings",
@@ -24,6 +25,7 @@ EXPECTED_TABLES = (
     "fundamentals_snapshots",
     "alert_rules",
     "alert_events",
+    "audit_log",
 )
 
 KEY_DOC_FRAGMENTS = (
@@ -44,6 +46,9 @@ KEY_DOC_FRAGMENTS = (
     "alert_rules",
     "alert_events",
     "threshold",
+    "owner_user_id",
+    "api_key_hash",
+    "audit_log",
 )
 
 
@@ -95,10 +100,24 @@ def test_schema_docs_key_columns_cash_fx_benchmark_status_extended() -> None:
     for fragment in KEY_DOC_FRAGMENTS:
         assert fragment in text, fragment
 
+    users = _section(text, "users")
+    assert "`username`" in users
+    assert "`api_key_hash`" in users
+    assert "SHA-256" in users or "hash" in users.lower()
+
+    audit = _section(text, "audit_log")
+    assert "`user_id`" in audit
+    assert "`action`" in audit
+    assert "`created_at`" in audit
+    assert "advise" in audit
+    assert "confirm" in audit
+
     portfolios = _section(text, "portfolios")
     assert "`cash_balance`" in portfolios
     assert "`benchmark_ticker`" in portfolios
     assert "`base_currency`" in portfolios
+    assert "`owner_user_id`" in portfolios
+    assert "users.id" in portfolios
 
     fx = _section(text, "fx_rates")
     assert "`from_currency`" in fx and "`to_currency`" in fx and "`rate`" in fx
@@ -133,16 +152,22 @@ def test_schema_docs_key_columns_cash_fx_benchmark_status_extended() -> None:
 def test_schema_docs_migration_head_and_fk_notes() -> None:
     text = SCHEMA.read_text(encoding="utf-8")
     assert "j5k6l7m8n9o0" in text
+    assert "k6l7m8n9o0p1" in text
+    assert "l7m8n9o0p1q2" in text
+    assert "Current migration head: `l7m8n9o0p1q2`" in text
     assert "fk_holdings_portfolio_id" in text or "FK `holdings.portfolio_id`" in text
     assert "fk_metrics_snapshot_portfolio_id" in text or (
         "FK" in _section(text, "metrics_snapshot") and "portfolios.id" in _section(text, "metrics_snapshot")
     )
     assert "fk_alert_rules_portfolio_id" in text
     assert "fk_alert_events_rule_id" in text
+    assert "fk_portfolios_owner_user_id" in text
     # Only market_prices is a hypertable in the migration chain.
     assert "create_hypertable" in _section(text, "market_prices")
     assert "not" in _section(text, "metrics_snapshot").lower()
     assert "hypertable" in _section(text, "metrics_snapshot").lower()
 
-    heads = list(VERSIONS_DIR.glob("*alert_rules_events.py"))
-    assert any("j5k6l7m8n9o0" in p.name for p in heads)
+    heads = list(VERSIONS_DIR.glob("*users_and_portfolio_ownership.py"))
+    assert any("k6l7m8n9o0p1" in p.name for p in heads)
+    audit_migs = list(VERSIONS_DIR.glob("*audit_log.py"))
+    assert any("l7m8n9o0p1q2" in p.name for p in audit_migs)

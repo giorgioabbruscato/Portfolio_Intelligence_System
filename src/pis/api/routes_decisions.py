@@ -11,10 +11,12 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from pis.agents.journal.agent import JournalAgent
-from pis.api.deps import get_db_session, require_api_key, require_portfolio
+from pis.api.deps import get_current_user, get_db_session, require_api_key, require_portfolio
 from pis.api.routes_journal import JournalEntryOut, get_journal_agent
 from pis.models.enums import DecisionStatus
 from pis.models.holding import Holding
+from pis.models.user import User
+from pis.services.audit import ACTION_CONFIRM, ACTION_REJECT, record_audit
 
 router = APIRouter(prefix="/decisions", tags=["decisions"])
 
@@ -66,6 +68,7 @@ def _holdings_fingerprint(session: Session) -> tuple[set[tuple[int, float, float
 def list_decisions(
     session: Annotated[Session, Depends(get_db_session)],
     journal: Annotated[JournalAgent, Depends(get_journal_agent)],
+    user: Annotated[User | None, Depends(get_current_user)],
     portfolio_id: str | None = Query(
         default=None,
         min_length=1,
@@ -90,7 +93,7 @@ def list_decisions(
     Does not mutate holdings. Alias surface for decision timeline (§15).
     """
     if portfolio_id is not None:
-        require_portfolio(session, portfolio_id)
+        require_portfolio(session, portfolio_id, owner=user)
     if start is not None and end is not None and start > end:
         raise HTTPException(status_code=400, detail="start must be <= end")
     entries = journal.list_entries(
@@ -113,10 +116,11 @@ def confirm_decision(
     body: ConfirmDecisionRequest,
     session: Annotated[Session, Depends(get_db_session)],
     journal: Annotated[JournalAgent, Depends(get_journal_agent)],
+    user: Annotated[User | None, Depends(get_current_user)],
 ) -> ConfirmDecisionResponse:
     """Record acceptance in the journal with status ``accepted``; never mutates holdings."""
     if body.portfolio_id is not None:
-        require_portfolio(session, body.portfolio_id)
+        require_portfolio(session, body.portfolio_id, owner=user)
     before, before_count = _holdings_fingerprint(session)
 
     outcome = body.outcome_json or {"status": "accepted"}
@@ -131,6 +135,18 @@ def confirm_decision(
     after, after_count = _holdings_fingerprint(session)
     if before != after or before_count != after_count:
         raise RuntimeError("confirm must not mutate holdings")
+
+    record_audit(
+        session,
+        action=ACTION_CONFIRM,
+        user=user,
+        resource_type="journal_entry",
+        resource_id=str(entry.id),
+        details={
+            "decision": body.decision,
+            "portfolio_id": body.portfolio_id,
+        },
+    )
 
     return ConfirmDecisionResponse(
         journal_entry=JournalEntryOut.model_validate(entry),
@@ -147,10 +163,11 @@ def reject_decision(
     body: RejectDecisionRequest,
     session: Annotated[Session, Depends(get_db_session)],
     journal: Annotated[JournalAgent, Depends(get_journal_agent)],
+    user: Annotated[User | None, Depends(get_current_user)],
 ) -> RejectDecisionResponse:
     """Record a rejection in the journal with status ``rejected``; never mutates holdings."""
     if body.portfolio_id is not None:
-        require_portfolio(session, body.portfolio_id)
+        require_portfolio(session, body.portfolio_id, owner=user)
     before, before_count = _holdings_fingerprint(session)
 
     outcome = body.outcome_json or {"status": "rejected"}
@@ -165,6 +182,18 @@ def reject_decision(
     after, after_count = _holdings_fingerprint(session)
     if before != after or before_count != after_count:
         raise RuntimeError("reject must not mutate holdings")
+
+    record_audit(
+        session,
+        action=ACTION_REJECT,
+        user=user,
+        resource_type="journal_entry",
+        resource_id=str(entry.id),
+        details={
+            "decision": body.decision,
+            "portfolio_id": body.portfolio_id,
+        },
+    )
 
     return RejectDecisionResponse(
         journal_entry=JournalEntryOut.model_validate(entry),

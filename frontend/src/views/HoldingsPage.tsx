@@ -3,7 +3,9 @@ import {
   ApiError,
   createApiClient,
   deleteHolding,
+  importHoldingsCsv,
   upsertHolding,
+  type HoldingImportReport,
   type HoldingUpsert,
 } from '../api'
 import { Button, EmptyState, SurfaceBand, TextInput } from '../components'
@@ -24,6 +26,14 @@ type WriteStatus =
   | { kind: 'ok'; message: string }
   | { kind: 'error'; message: string }
 
+type ImportPhase =
+  | { kind: 'idle' }
+  | { kind: 'previewing' }
+  | { kind: 'preview'; report: HoldingImportReport }
+  | { kind: 'applying' }
+  | { kind: 'applied'; report: HoldingImportReport }
+  | { kind: 'error'; message: string }
+
 const EMPTY_FORM: FormState = {
   ticker: '',
   quantity: '',
@@ -31,8 +41,8 @@ const EMPTY_FORM: FormState = {
 }
 
 /**
- * Holdings catalogue (§17.4): table + upsert form (HITL-safe CRUD).
- * Writes go through `/holdings/upsert` and DELETE — never trade execution.
+ * Holdings catalogue (§17.4 + §17.7 CSV import): table + upsert + HITL CSV.
+ * Writes go through `/holdings/upsert`, DELETE, or import apply — never trade.
  */
 export function HoldingsPage() {
   const { portfolioId, holdings, status, refreshScope, portfolios } =
@@ -40,11 +50,16 @@ export function HoldingsPage() {
   const [form, setForm] = useState<FormState>(EMPTY_FORM)
   const [writeStatus, setWriteStatus] = useState<WriteStatus>({ kind: 'idle' })
   const [deletingId, setDeletingId] = useState<number | null>(null)
+  const [csvFile, setCsvFile] = useState<File | null>(null)
+  const [importPhase, setImportPhase] = useState<ImportPhase>({ kind: 'idle' })
 
   const portfolio = portfolios.find((p) => p.id === portfolioId)
   const ready = status.kind === 'ready'
   const loading = status.kind === 'loading' || status.kind === 'idle'
-  const busy = writeStatus.kind === 'saving' || deletingId != null
+  const importBusy =
+    importPhase.kind === 'previewing' || importPhase.kind === 'applying'
+  const busy =
+    writeStatus.kind === 'saving' || deletingId != null || importBusy
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -119,14 +134,85 @@ export function HoldingsPage() {
     }
   }
 
+  async function onPreviewImport() {
+    if (!csvFile) {
+      setImportPhase({
+        kind: 'error',
+        message: 'Choose a CSV file before preview.',
+      })
+      return
+    }
+    setImportPhase({ kind: 'previewing' })
+    const client = createApiClient()
+    try {
+      const report = await importHoldingsCsv(
+        csvFile,
+        {
+          dryRun: true,
+          portfolioId,
+          filename: csvFile.name || 'holdings.csv',
+        },
+        client,
+      )
+      setImportPhase({ kind: 'preview', report })
+    } catch (error) {
+      const message =
+        error instanceof ApiError
+          ? `API error ${error.status}`
+          : 'Failed to preview CSV import'
+      setImportPhase({ kind: 'error', message })
+    }
+  }
+
+  async function onConfirmApply() {
+    if (!csvFile || importPhase.kind !== 'preview') {
+      setImportPhase({
+        kind: 'error',
+        message: 'Run Preview (dry-run) before confirming apply.',
+      })
+      return
+    }
+    setImportPhase({ kind: 'applying' })
+    const client = createApiClient()
+    try {
+      const report = await importHoldingsCsv(
+        csvFile,
+        {
+          dryRun: false,
+          portfolioId,
+          filename: csvFile.name || 'holdings.csv',
+        },
+        client,
+      )
+      await refreshScope()
+      setImportPhase({ kind: 'applied', report })
+    } catch (error) {
+      const message =
+        error instanceof ApiError
+          ? `API error ${error.status}`
+          : 'Failed to apply CSV import'
+      setImportPhase({ kind: 'error', message })
+    }
+  }
+
+  const previewReport =
+    importPhase.kind === 'preview' || importPhase.kind === 'applied'
+      ? importPhase.report
+      : null
+  const canConfirmApply =
+    importPhase.kind === 'preview' &&
+    csvFile != null &&
+    importPhase.report.planned_count > 0
+
   return (
     <>
       <SurfaceBand tone="dark" as="main" className="app-main-band">
         <div className="pis-app-shell__content">
           <h1 className="pis-app-shell__page-title">Holdings</h1>
           <p className="pis-surface-band__body pis-holdings__lede">
-            Catalogue write path — upsert by ticker or delete a row. Proposals
-            only elsewhere; no trade execution.
+            Catalogue write path — upsert by ticker, delete a row, or import
+            CSV with dry-run preview then confirm. Proposals only elsewhere; no
+            trade execution.
           </p>
           <p
             className="pis-holdings__meta"
@@ -229,6 +315,160 @@ export function HoldingsPage() {
               >
                 {writeStatus.message}
               </p>
+            ) : null}
+          </section>
+
+          <section
+            className="pis-holdings__import-section"
+            aria-labelledby="holdings-import-heading"
+            data-testid="holdings-import"
+          >
+            <h2
+              id="holdings-import-heading"
+              className="pis-holdings__section-title"
+            >
+              Import CSV
+            </h2>
+            <p className="pis-surface-band__body pis-holdings__lede">
+              HITL path: Preview runs dry-run only. Confirm apply upserts
+              holdings for valid rows — never places an order.
+            </p>
+            <div className="pis-holdings__import-controls">
+              <label className="pis-holdings__file-label">
+                <span className="pis-holdings__file-label-text">CSV file</span>
+                <input
+                  type="file"
+                  accept=".csv,text/csv"
+                  className="pis-holdings__file-input"
+                  data-testid="holdings-import-file"
+                  onChange={(e) => {
+                    const next = e.target.files?.[0] ?? null
+                    setCsvFile(next)
+                    setImportPhase({ kind: 'idle' })
+                  }}
+                />
+              </label>
+              <div className="pis-holdings__import-actions">
+                <Button
+                  type="button"
+                  variant="soft"
+                  disabled={busy || loading || !csvFile}
+                  onClick={() => {
+                    void onPreviewImport()
+                  }}
+                  data-testid="holdings-import-preview"
+                >
+                  {importPhase.kind === 'previewing'
+                    ? 'Previewing…'
+                    : 'Preview (dry-run)'}
+                </Button>
+                <Button
+                  type="button"
+                  variant="dark"
+                  disabled={busy || loading || !canConfirmApply}
+                  onClick={() => {
+                    void onConfirmApply()
+                  }}
+                  data-testid="holdings-import-apply"
+                >
+                  {importPhase.kind === 'applying'
+                    ? 'Applying…'
+                    : 'Confirm apply'}
+                </Button>
+              </div>
+            </div>
+            {importPhase.kind === 'idle' && !csvFile ? (
+              <EmptyState
+                tone="light"
+                title={emptyCopy.importCsv.idleTitle}
+                description={emptyCopy.importCsv.idleDescription}
+                data-testid="holdings-import-idle"
+              />
+            ) : null}
+            {importPhase.kind === 'error' ? (
+              <p
+                className="pis-holdings__status pis-holdings__status--error"
+                role="alert"
+                data-testid="holdings-import-error"
+              >
+                {importPhase.message}
+              </p>
+            ) : null}
+            {importPhase.kind === 'preview' || importPhase.kind === 'applied' ? (
+              <div
+                className="pis-holdings__import-report"
+                data-testid="holdings-import-report"
+                data-dry-run={String(previewReport?.dry_run ?? false)}
+              >
+                <p
+                  className={
+                    importPhase.kind === 'applied'
+                      ? 'pis-holdings__status pis-holdings__status--ok'
+                      : 'pis-holdings__status'
+                  }
+                  role="status"
+                  data-testid="holdings-import-summary"
+                >
+                  {importPhase.kind === 'preview'
+                    ? `Dry-run preview — planned ${previewReport?.planned_count ?? 0}, errors ${previewReport?.error_count ?? 0}. No DB writes.`
+                    : `Applied ${previewReport?.applied_count ?? 0} upsert(s); errors ${previewReport?.error_count ?? 0}. HITL import — no trade.`}
+                </p>
+                {previewReport &&
+                previewReport.planned_count === 0 &&
+                previewReport.applied_count === 0 &&
+                previewReport.rows.length === 0 ? (
+                  <EmptyState
+                    tone="light"
+                    title={emptyCopy.importCsv.previewEmptyTitle}
+                    description={emptyCopy.importCsv.previewEmptyDescription}
+                    data-testid="holdings-import-preview-empty"
+                  />
+                ) : null}
+                {previewReport && previewReport.rows.length > 0 ? (
+                  <table
+                    className="pis-holdings__table"
+                    data-testid="holdings-import-rows"
+                  >
+                    <thead>
+                      <tr>
+                        <th scope="col">Line</th>
+                        <th scope="col">Status</th>
+                        <th scope="col">Ticker</th>
+                        <th scope="col">Qty</th>
+                        <th scope="col">Avg cost</th>
+                        <th scope="col">Message</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {previewReport.rows.map((row) => (
+                        <tr
+                          key={`${row.line_number}-${row.status}-${row.ticker ?? ''}`}
+                          data-testid={`holdings-import-row-${row.line_number}`}
+                        >
+                          <td>{row.line_number}</td>
+                          <td>{row.status}</td>
+                          <td>{row.ticker ?? '—'}</td>
+                          <td>{row.quantity ?? '—'}</td>
+                          <td>{row.avg_cost ?? '—'}</td>
+                          <td>{row.message ?? '—'}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                ) : null}
+                {previewReport && previewReport.errors.length > 0 ? (
+                  <ul
+                    className="pis-holdings__import-errors"
+                    data-testid="holdings-import-errors"
+                  >
+                    {previewReport.errors.map((err) => (
+                      <li key={`${err.line_number}-${err.message}`}>
+                        Line {err.line_number}: {err.message}
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+              </div>
             ) : null}
           </section>
 

@@ -22,7 +22,7 @@ Never declare a TODO item complete on edit alone. Fail closed: if any step fails
 ## Steps
 
 1. Read the item’s **Verifica** line in `TODO.md`. Run the documented test or check and confirm it passes.
-2. If the item is in **§24+** (see `TODO.md` intro): confirm relevant documentation was updated for the change (architecture / schema / api / agents / configuration / README / `.env.example` as applicable). If docs are missing or contradict the code, fail closed — do not mark `- [x]`.
+2. If the item is in **§24+** (see `TODO.md` intro): confirm relevant documentation was updated for the change (architecture / schema / api / agents / configuration / `docs/user-guide.md` / README / `.env.example` as applicable). From **§27+**, if UX/UI/user-facing API changed, fail closed unless `docs/user-guide.md` is aligned (or created). If docs are missing or contradict the code, fail closed — do not mark `- [x]`.
 3. From the repo root, run the unit gate:
    ```bash
    bash scripts/verify_gate.sh
@@ -40,6 +40,7 @@ Never declare a TODO item complete on edit alone. Fail closed: if any step fails
 
 - Verifica unmet → incomplete.
 - §24+ without matching docs update when behavior/API/schema/config changed → incomplete.
+- §27+ without matching `docs/user-guide.md` update when UX/UI/user-facing API changed → incomplete.
 - `verify_gate.sh` non-zero → incomplete.
 - Isolation or secret check fail → incomplete / do not commit.
 - Ambiguous human decision (HITL, trade, secrets, `.env`) → stop; do not guess.

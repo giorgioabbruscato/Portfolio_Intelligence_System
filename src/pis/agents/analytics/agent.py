@@ -320,6 +320,7 @@ class AnalyticsAgent:
                 Holding.quantity,
                 Asset.ticker,
                 Asset.sector,
+                Asset.type,
                 Asset.currency,
                 Asset.id,
             )
@@ -335,6 +336,11 @@ class AnalyticsAgent:
                     "ticker": row.ticker,
                     "quantity": float(row.quantity),
                     "sector": row.sector or "Unknown",
+                    "type": (
+                        row.type.value
+                        if hasattr(row.type, "value")
+                        else str(row.type or "Unknown")
+                    ),
                     "asset_id": row.id,
                 }
                 for row in rows

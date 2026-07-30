@@ -42,8 +42,38 @@ Constructor injects optional fetchers; missing fetcher → `RuntimeError` on the
 | `FxFetcher` | [`fx_fetcher.py`](../src/pis/agents/market/fx_fetcher.py) | `fetch_fx_rates(from, to, period) → list[FxRateBar]` | `YFinanceFxFetcher`; tests: `_FakeFxFetcher` in `tests/test_market_fx.py` |
 | `NewsFetcher` | [`news_fetcher.py`](../src/pis/agents/market/news_fetcher.py) | `fetch_headlines(ticker, limit)` | `FakeNewsFetcher` (same module) |
 | `FundamentalsFetcher` | [`fundamentals_fetcher.py`](../src/pis/agents/market/fundamentals_fetcher.py) | `fetch_fundamentals(ticker)` | `FakeFundamentalsFetcher` (same module) |
+| `BrokerPositionReader` | [`broker_reader.py`](../src/pis/agents/market/broker_reader.py) | `list_positions(account_id?) → list[BrokerPosition]` | `FakeBrokerPositionReader` (same module); live broker adapters later |
 
 Inject fakes via `MarketAgent(session, price_fetcher=..., fx_fetcher=..., news_fetcher=..., fundamentals_fetcher=...)`. API wiring: `get_market_agent` in [`routes_market.py`](../src/pis/api/routes_market.py) (override in TestClient).
+
+### Broker sync reader (§29) — read-only
+
+`BrokerPositionReader` normalizes open broker positions (`ticker`, `quantity`, `avg_cost`, optional `currency` / `external_id`) for HITL preview → confirm against DB holdings. The protocol is **read-only**: no order placement, no broker writes, no holdings mutation. Inject `FakeBrokerPositionReader` in unit tests (`tests/test_broker_position_reader.py`).
+
+Default wiring: `get_broker_position_reader()` in [`routes_brokers.py`](../src/pis/api/routes_brokers.py) reads `BROKER_PROVIDER` / credential knobs from [`Settings`](../src/pis/config.py) (see [configuration.md](configuration.md) and [`.env.example`](../.env.example)). `fake` (default) → empty `FakeBrokerPositionReader`. Live adapter credentials **must** come from env / Settings only — never hardcoded.
+
+Diff (Python only, no LLM): `pis.services.broker_sync_diff.diff_broker_positions_vs_holdings` compares reader positions to portfolio holdings and returns a report (`would_create` / `would_update` / `would_delete` / `unchanged`) without writing. Apply via `apply_broker_sync` / API `POST /brokers/sync/confirm` (HITL only). Preview: `POST /brokers/sync/preview`. Neither path places orders.
+
+#### Isolation — no trading methods (§29)
+
+Public adapter surface is **`list_positions` only**. `BrokerPositionReader` / `FakeBrokerPositionReader` (and future live adapters) **must not** expose trading methods (order placement, trade execution, buy/sell). Enforced by `tests/test_broker_position_reader.py` (`dir()` / `inspect` public-API checks + AST scan of `broker_reader.py`). Sync confirm updates **PIS holdings** only — it never sends orders to a broker.
+
+### Extended types (§27)
+
+`upsert_asset` / `fetch_and_store` accept the full `AssetType` enum (`ETF`, `STOCK`, `BOND`, `CRYPTO`, `CASH`). Price fetch is **ticker-string based** via `PriceFetcher` — the adapter does not branch on type; callers pass the correct `asset_type` for catalog metadata.
+
+### yfinance adapter limits (`YFinancePriceFetcher` / `YFinanceFxFetcher`)
+
+Documented product/ops limits for the default Yahoo-backed adapters (inject a fake or another `PriceFetcher` in tests / alternate providers):
+
+| Topic | Limit |
+|-------|--------|
+| Coverage | Best for liquid **stocks** and **ETFs**. **Crypto** often needs Yahoo-style tickers (e.g. `BTC-USD`, `ETH-USD`), not bare `BTC`. **Bonds**: individual ISINs/CUSIPs are poorly covered; prefer bond **ETF** tickers or accept empty/partial history. |
+| `CASH` | Not a Yahoo price series. Portfolio cash uses `portfolios.cash_balance` / synthetic Analytics exposures — do not expect OHLCV from yfinance for `AssetType.CASH`. |
+| Data quality | Unofficial, often **delayed**; gaps, splits/dividends quirks, and empty frames for unknown tickers. Not a licensed market-data feed. |
+| API surface | `period` strings follow yfinance (`1d`, `5d`, `1mo`, `1y`, …). No options/futures/derivatives quotes in this tranche. |
+| Reliability | Subject to rate limits, blocking, and Yahoo schema/column changes; production should tolerate empty bars and prefer injectable adapters. |
+| HITL | Adapter is **read-only** market data — never places orders. |
 
 ### Isolation
 
@@ -51,17 +81,17 @@ Must not import LangChain / LLM SDKs. Enforced by `tests/test_market_agent_no_ll
 
 ### HITL
 
-Market does not execute trades or change holding quantities. It only writes market/reference tables.
+Market does not execute trades or change holding quantities. It only writes market/reference tables. `BrokerPositionReader` is likewise read-only (list positions only) — never a trading-methods API (see Isolation — no trading methods above).
 
 ---
 
 ## Analytics
 
-**Path:** [`src/pis/agents/analytics/`](../src/pis/agents/analytics/) — pure functions in [`metrics.py`](../src/pis/agents/analytics/metrics.py); orchestration in [`agent.py`](../src/pis/agents/analytics/agent.py); alert evaluation in [`alerts.py`](../src/pis/agents/analytics/alerts.py) (`AlertEvaluator`).
+**Path:** [`src/pis/agents/analytics/`](../src/pis/agents/analytics/) — pure functions in [`metrics.py`](../src/pis/agents/analytics/metrics.py); orchestration in [`agent.py`](../src/pis/agents/analytics/agent.py); alert evaluation in [`alerts.py`](../src/pis/agents/analytics/alerts.py) (`AlertEvaluator`); optional delivery in [`notifier.py`](../src/pis/agents/analytics/notifier.py) (`AlertNotifier`).
 
 ### Role
 
-Compute portfolio risk/return metrics in Python (Pandas/NumPy) and persist `metrics_snapshot`. Evaluate notify-only alert rules (`AlertEvaluator`) against snapshots. **No LLM.**
+Compute portfolio risk/return metrics in Python (Pandas/NumPy) and persist `metrics_snapshot`. Evaluate notify-only alert rules (`AlertEvaluator`) against snapshots; optionally deliver via `AlertNotifier`. **No LLM.**
 
 ### Input / output
 
@@ -70,13 +100,29 @@ Compute portfolio risk/return metrics in Python (Pandas/NumPy) and persist `metr
 | `compute_and_persist` | `portfolio_id`, optional `rolling_window`, optional `benchmark_returns` | Inserts `metrics_snapshot` (sharpe, drawdown, `exposures_json`, hhi, beta, `extended_json`) |
 | `latest_snapshot` | `portfolio_id` | Latest row or `None` |
 | `list_snapshots` | `portfolio_id`, optional time range | Time-ordered snapshots |
-| `AlertEvaluator.evaluate` | `portfolio_id`, optional `snapshot` | Compares active rules (`drawdown`, `sector_weight_max`, `cash_min`, `sharpe`) to snapshot / `cash_balance`; inserts `alert_events` on breach only |
+| `AlertEvaluator.evaluate` | `portfolio_id`, optional `snapshot` | Compares active rules (`drawdown`, `sector_weight_max`, `cash_min`, `sharpe`) to snapshot / `cash_balance`; inserts `alert_events` on breach only; may call `AlertNotifier` |
 
-Reads holdings + `market_prices` (and related portfolio context used by the API/analytics path). `AlertEvaluator` reads `alert_rules` + latest/`provided` `metrics_snapshot` (+ `portfolios.cash_balance` for `cash_min`); writes `alert_events` when a threshold matches. Does **not** mutate `holdings`. **Notify, don’t trade** — no orders, no auto-rebalance. Code defaults such as `DEFAULT_ROLLING_WINDOW` and metric knobs are documented in [`configuration.md`](configuration.md) (not env).
+Reads holdings + `market_prices` (and related portfolio context used by the API/analytics path). `AlertEvaluator` reads `alert_rules` + latest/`provided` `metrics_snapshot` (+ `portfolios.cash_balance` for `cash_min`); writes `alert_events` when a threshold matches; then may notify via injected/`get_alert_notifier()` (`stub` default = persist only; `log` / `webhook` / `email` — see [`configuration.md`](configuration.md)). Does **not** mutate `holdings`. **Notify, don’t trade** — no orders, no auto-rebalance. Code defaults such as `DEFAULT_ROLLING_WINDOW` and metric knobs are documented in [`configuration.md`](configuration.md) (not env).
+
+### Exposures (`exposures_json`, §27)
+
+`compute_exposures` / `AnalyticsAgent.compute_and_persist` persist:
+
+| Key | Meaning |
+|-----|---------|
+| `by_asset` | Weight by ticker (unchanged) |
+| `by_sector` | Weight by `assets.sector` (unchanged; cash → sector `Cash`) |
+| `by_type` | Weight by `AssetType` string (`ETF`, `STOCK`, `BOND`, `CRYPTO`; cash → `CASH`) |
+
+ETF/STOCK portfolios keep the same `by_asset` / `by_sector` behavior; `BOND` / `CRYPTO` only add keys under `by_type`. Missing `type` on a holdings frame defaults to `Unknown` (tests / legacy callers). Sector-weight alerts still read `by_sector` only.
 
 ### Protocols
 
-No external I/O protocols. Tests use DB fixtures and synthetic price series; assert golden numbers from `metrics.py`. Do not inject LLM runnables here.
+| Protocol | Path | Role |
+|----------|------|------|
+| `AlertNotifier` | [`notifier.py`](../src/pis/agents/analytics/notifier.py) | Optional breach delivery after `alert_events` insert; inject fakes in tests (`RecordingAlertNotifier` / stub) |
+
+Otherwise no external I/O for math. Tests use DB fixtures and synthetic price series; assert golden numbers from `metrics.py`. Do not inject LLM runnables here.
 
 ### Isolation
 
@@ -84,7 +130,7 @@ Same as Market: zero LangChain/LLM imports under `src/pis/agents/analytics/` (`t
 
 ### HITL
 
-Analytics is math-only. It never places orders or changes holdings. Alert evaluation is **notify, don’t trade**: breached rules create `alert_events` only. HTTP list/create: `GET/POST /alerts/rules`, `GET /alerts/events` (portfolio-scoped; see [`api.md`](api.md)).
+Analytics is math-only. It never places orders or changes holdings. Alert evaluation is **notify, don’t trade**: breached rules create `alert_events` only (optional notifier). HTTP list/create: `GET/POST /alerts/rules`, `GET /alerts/events` (portfolio-scoped; see [`api.md`](api.md)).
 
 ---
 
@@ -175,6 +221,7 @@ Journal uses embeddings (fake or OpenAI), not Market/Analytics math. Do not move
 | FX | `_FakeFxFetcher` (`tests/test_market_fx.py`) | `MarketAgent(..., fx_fetcher=)` |
 | News | `FakeNewsFetcher` | `MarketAgent(..., news_fetcher=)` |
 | Fundamentals | `FakeFundamentalsFetcher` | `MarketAgent(..., fundamentals_fetcher=)` |
+| Broker positions | `FakeBrokerPositionReader` (`broker_reader.py`) | inject into `broker_sync_diff` / tests |
 | Embeddings | `FakeEmbeddingProvider` | `JournalAgent(..., embedding_provider=)` or `EMBEDDING_PROVIDER=fake` |
 | LLM | `static_json_llm({...})` or MagicMock agent | `AdvisorAgent(..., llm=)` / FastAPI `dependency_overrides` |
 

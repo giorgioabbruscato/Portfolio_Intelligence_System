@@ -21,6 +21,7 @@ from pis.models.asset import Asset
 from pis.models.base import Base
 from pis.models.holding import Holding
 from pis.models.portfolio import DEFAULT_PORTFOLIO_ID, Portfolio
+from pis.models.user import User
 
 
 @pytest.fixture
@@ -31,7 +32,7 @@ def existence_client():
         connect_args={"check_same_thread": False},
         poolclass=StaticPool,
     )
-    tables = [Portfolio.__table__, Asset.__table__, Holding.__table__]
+    tables = [User.__table__, Portfolio.__table__, Asset.__table__, Holding.__table__]
     Base.metadata.create_all(engine, tables=tables)
     factory = sessionmaker(bind=engine, autoflush=False, autocommit=False)
     session = factory()

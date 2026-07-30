@@ -1,3 +1,4 @@
+export { AlertsPage } from './AlertsPage'
 export { DecisionsPage } from './DecisionsPage'
 export { HoldingsPage } from './HoldingsPage'
 export { JournalPage } from './JournalPage'

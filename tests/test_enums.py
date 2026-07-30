@@ -8,19 +8,31 @@ from pis.models.enums import AlertMetric, AlertOperator, AssetType, DecisionStat
 def test_asset_type_values() -> None:
     assert AssetType.ETF.value == "ETF"
     assert AssetType.STOCK.value == "STOCK"
+    assert AssetType.BOND.value == "BOND"
+    assert AssetType.CRYPTO.value == "CRYPTO"
     assert AssetType.CASH.value == "CASH"
 
 
 def test_asset_type_serialize_deserialize() -> None:
     assert AssetType("ETF") is AssetType.ETF
     assert AssetType("STOCK") is AssetType.STOCK
+    assert AssetType("BOND") is AssetType.BOND
+    assert AssetType("CRYPTO") is AssetType.CRYPTO
     assert AssetType("CASH") is AssetType.CASH
-    assert list(AssetType) == [AssetType.ETF, AssetType.STOCK, AssetType.CASH]
+    assert list(AssetType) == [
+        AssetType.ETF,
+        AssetType.STOCK,
+        AssetType.BOND,
+        AssetType.CRYPTO,
+        AssetType.CASH,
+    ]
 
 
 def test_asset_type_rejects_unknown() -> None:
     with pytest.raises(ValueError):
-        AssetType("BOND")
+        AssetType("OPTION")
+    with pytest.raises(ValueError):
+        AssetType("FUTURE")
 
 
 def test_decision_status_values() -> None:

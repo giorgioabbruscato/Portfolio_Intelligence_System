@@ -22,6 +22,7 @@ from pis.models.enums import AlertMetric, AlertOperator, AssetType
 from pis.models.holding import Holding
 from pis.models.metrics_snapshot import MetricsSnapshot
 from pis.models.portfolio import DEFAULT_PORTFOLIO_ID, Portfolio
+from pis.models.user import User
 
 
 @pytest.fixture
@@ -30,6 +31,7 @@ def alerts_client():
     settings = get_settings()
     engine = create_db_engine(settings.database_url)
     tables = [
+        User.__table__,
         Portfolio.__table__,
         Asset.__table__,
         Holding.__table__,

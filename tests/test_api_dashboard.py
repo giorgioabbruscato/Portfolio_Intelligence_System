@@ -18,6 +18,7 @@ from pis.models.base import Base
 from pis.models.enums import AssetType
 from pis.models.holding import Holding
 from pis.models.portfolio import DEFAULT_PORTFOLIO_ID, Portfolio
+from pis.models.user import User
 
 
 def test_dashboard_redirects_to_spa() -> None:
@@ -58,7 +59,7 @@ def test_holdings_upsert_creates_and_updates_holding() -> None:
         connect_args={"check_same_thread": False},
         poolclass=StaticPool,
     )
-    tables = [Portfolio.__table__, Asset.__table__, Holding.__table__]
+    tables = [User.__table__, Portfolio.__table__, Asset.__table__, Holding.__table__]
     Base.metadata.create_all(engine, tables=tables)
     factory = sessionmaker(bind=engine, autoflush=False, autocommit=False)
     seed = factory()
@@ -107,7 +108,7 @@ def test_advise_does_not_mutate_holdings() -> None:
         poolclass=StaticPool,
     )
     Base.metadata.create_all(
-        engine, tables=[Portfolio.__table__, Asset.__table__, Holding.__table__]
+        engine, tables=[User.__table__, Portfolio.__table__, Asset.__table__, Holding.__table__]
     )
     factory = sessionmaker(bind=engine, autoflush=False, autocommit=False)
     session = factory()

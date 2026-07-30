@@ -38,6 +38,8 @@ ANALYTICS_MODULES = (
     "pis.agents.analytics",
     "pis.agents.analytics.agent",
     "pis.agents.analytics.metrics",
+    "pis.agents.analytics.alerts",
+    "pis.agents.analytics.notifier",
 )
 
 

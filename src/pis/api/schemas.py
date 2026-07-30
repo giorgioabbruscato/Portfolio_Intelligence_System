@@ -122,3 +122,34 @@ class HoldingUpsert(BaseModel):
     type: AssetType = AssetType.STOCK
     currency: str = Field(default="USD", min_length=1, max_length=8)
     sector: str | None = Field(default=None, max_length=64)
+
+
+class HoldingImportRowOut(BaseModel):
+    """One row in a holdings CSV import report (planned or applied)."""
+
+    line_number: int
+    status: str
+    ticker: str | None = None
+    portfolio_id: str | None = None
+    quantity: float | None = None
+    avg_cost: float | None = None
+    holding_id: int | None = None
+    message: str | None = None
+
+
+class HoldingImportErrorOut(BaseModel):
+    """Parse/validation error for a holdings CSV import."""
+
+    line_number: int
+    message: str
+
+
+class HoldingImportReport(BaseModel):
+    """HITL import report: dry-run never writes; apply upserts only when dry_run=false."""
+
+    dry_run: bool
+    applied_count: int
+    planned_count: int
+    error_count: int
+    rows: list[HoldingImportRowOut]
+    errors: list[HoldingImportErrorOut]

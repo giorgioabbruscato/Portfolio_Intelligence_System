@@ -16,12 +16,14 @@ from pis.models.fx_rate import FxRate
 from pis.models.market_price import MarketPrice
 from pis.models.metrics_snapshot import MetricsSnapshot
 from pis.models.portfolio import Portfolio
+from pis.models.user import User
 
 
 @pytest.fixture
 def analytics_session():
     engine = create_db_engine()
     tables = [
+        User.__table__,
         Portfolio.__table__,
         Asset.__table__,
         Holding.__table__,
@@ -122,6 +124,9 @@ def test_compute_and_persist_writes_coherent_snapshot(analytics_session) -> None
     assert latest.exposures_json["by_asset"]["AAPL"] == pytest.approx(1050 / 2090, rel=1e-9)
     assert latest.exposures_json["by_asset"]["VWCE"] == pytest.approx(1040 / 2090, rel=1e-9)
     assert latest.exposures_json["by_sector"]["Technology"] == pytest.approx(1050 / 2090, rel=1e-9)
+    assert latest.exposures_json["by_type"]["STOCK"] == pytest.approx(1050 / 2090, rel=1e-9)
+    assert latest.exposures_json["by_type"]["ETF"] == pytest.approx(1040 / 2090, rel=1e-9)
+    assert set(latest.exposures_json.keys()) >= {"by_asset", "by_sector", "by_type"}
     assert snapshot.time == latest.time
 
     # Extended metrics persisted where applicable (no benchmark → beta null).
@@ -217,8 +222,12 @@ def test_compute_and_persist_exposures_include_cash(analytics_session) -> None:
     assert latest.exposures_json["by_asset"]["VWCE"] == pytest.approx(1040 / 3135, rel=1e-9)
     assert latest.exposures_json["by_asset"]["CASH"] == pytest.approx(1045 / 3135, rel=1e-9)
     assert latest.exposures_json["by_sector"]["Cash"] == pytest.approx(1045 / 3135, rel=1e-9)
+    assert latest.exposures_json["by_type"]["CASH"] == pytest.approx(1045 / 3135, rel=1e-9)
+    assert latest.exposures_json["by_type"]["STOCK"] == pytest.approx(1050 / 3135, rel=1e-9)
+    assert latest.exposures_json["by_type"]["ETF"] == pytest.approx(1040 / 3135, rel=1e-9)
     assert sum(latest.exposures_json["by_asset"].values()) == pytest.approx(1.0, rel=1e-9)
     assert sum(latest.exposures_json["by_sector"].values()) == pytest.approx(1.0, rel=1e-9)
+    assert sum(latest.exposures_json["by_type"].values()) == pytest.approx(1.0, rel=1e-9)
     # Investable contributions still available (cash excluded from price math).
     assert latest.extended_json["return_contributions"] is not None
     assert "CASH" not in latest.extended_json["return_contributions"]

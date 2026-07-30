@@ -37,6 +37,31 @@ def test_agents_docs_four_sections_protocols_paths_and_hitl() -> None:
     assert "LangChain" in text or "langchain" in text.lower()
 
 
+def test_agents_docs_yfinance_limits_and_extended_types() -> None:
+    """§27 Verifica: adapter limits + BOND/CRYPTO upsert path documented."""
+    text = AGENTS_DOC.read_text(encoding="utf-8")
+
+    assert "yfinance adapter limits" in text
+    assert "YFinancePriceFetcher" in text
+    assert "BTC-USD" in text
+    assert "BOND" in text and "CRYPTO" in text
+    assert "CASH" in text
+    assert "rate limits" in text.lower()
+    assert "upsert_asset" in text
+    assert "PriceFetcher" in text
+
+
+def test_user_guide_mentions_bond_and_crypto_types() -> None:
+    """§27 Verifica: user-guide mentions extended asset types."""
+    guide = (ROOT / "docs" / "user-guide.md").read_text(encoding="utf-8")
+    assert "BOND" in guide
+    assert "CRYPTO" in guide
+    assert "BTC-USD" in guide
+    assert "no automatic trade" in guide.lower() or "proposals only" in guide.lower()
+    hub = HUB.read_text(encoding="utf-8")
+    assert "[user-guide.md](user-guide.md)" in hub
+
+
 def test_docs_hub_links_agents_md() -> None:
     hub = HUB.read_text(encoding="utf-8")
     assert "[agents.md](agents.md)" in hub

@@ -1,6 +1,11 @@
 """Market agent: fetch prices / FX / news / fundamentals and persist (no LLM)."""
 
 from pis.agents.market.agent import MarketAgent
+from pis.agents.market.broker_reader import (
+    BrokerPosition,
+    BrokerPositionReader,
+    FakeBrokerPositionReader,
+)
 from pis.agents.market.fetcher import OhlcvBar, PriceFetcher
 from pis.agents.market.fundamentals_fetcher import (
     FakeFundamentalsFetcher,
@@ -13,6 +18,9 @@ from pis.agents.market.yfinance_fetcher import YFinancePriceFetcher
 from pis.agents.market.yfinance_fx_fetcher import YFinanceFxFetcher
 
 __all__ = [
+    "BrokerPosition",
+    "BrokerPositionReader",
+    "FakeBrokerPositionReader",
     "FakeFundamentalsFetcher",
     "FakeNewsFetcher",
     "FundamentalsData",

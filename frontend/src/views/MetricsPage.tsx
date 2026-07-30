@@ -51,7 +51,7 @@ function exposureGroups(exposures: JsonObject): {
   key: string
   rows: { label: string; weight: unknown }[]
 }[] {
-  const known = ['by_asset', 'by_sector'] as const
+  const known = ['by_asset', 'by_sector', 'by_type'] as const
   const groups: { key: string; rows: { label: string; weight: unknown }[] }[] =
     []
 
@@ -80,6 +80,7 @@ function exposureGroups(exposures: JsonObject): {
 function groupTitle(key: string): string {
   if (key === 'by_asset') return 'By asset'
   if (key === 'by_sector') return 'By sector'
+  if (key === 'by_type') return 'By type'
   return key
 }
 

@@ -14,9 +14,11 @@ from pis.agents.advisor.llm import get_llm
 from pis.agents.advisor.schema import AdvisorProposal
 from pis.agents.journal.agent import JournalAgent
 from pis.agents.journal.embeddings import get_embedding_provider
-from pis.api.deps import get_db_session, require_api_key, require_portfolio
+from pis.api.deps import get_current_user, get_db_session, require_api_key, require_portfolio
 from pis.api.routes_journal import JournalEntryOut
 from pis.models.holding import Holding
+from pis.models.user import User
+from pis.services.audit import ACTION_ADVISE, record_audit
 
 router = APIRouter(prefix="/advisor", tags=["advisor"])
 
@@ -47,8 +49,9 @@ def advise(
     body: AdviseRequest,
     session: Annotated[Session, Depends(get_db_session)],
     agent: Annotated[AdvisorAgent, Depends(get_advisor_agent)],
+    user: Annotated[User | None, Depends(get_current_user)],
 ) -> AdviseResponse:
-    require_portfolio(session, body.portfolio_id)
+    require_portfolio(session, body.portfolio_id, owner=user)
     before_count = session.scalar(select(func.count()).select_from(Holding)) or 0
     proposal = agent.advise(body.portfolio_id, body.query_text, persist=True)
     after_count = session.scalar(select(func.count()).select_from(Holding)) or 0
@@ -56,8 +59,18 @@ def advise(
     if after_count != before_count:
         raise RuntimeError("advise mutated holdings unexpectedly")
     journal_out = None
+    journal_id = None
     if agent.last_journal_entry is not None:
         journal_out = JournalEntryOut.model_validate(agent.last_journal_entry)
+        journal_id = agent.last_journal_entry.id
+    record_audit(
+        session,
+        action=ACTION_ADVISE,
+        user=user,
+        resource_type="portfolio",
+        resource_id=body.portfolio_id,
+        details={"query_text": body.query_text, "journal_entry_id": journal_id},
+    )
     return AdviseResponse(
         proposal=proposal,
         holdings_count=after_count,

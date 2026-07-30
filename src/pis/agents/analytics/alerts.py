@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
@@ -10,12 +11,15 @@ from sqlalchemy import desc, select
 from sqlalchemy.orm import Session
 
 from pis.agents.analytics.metrics import CASH_SECTOR, CASH_TICKER
+from pis.agents.analytics.notifier import AlertNotifier, StubAlertNotifier
 from pis.models.alert_event import AlertEvent
 from pis.models.alert_rule import AlertRule
 from pis.models.enums import AlertMetric, AlertOperator
 from pis.models.holding import Holding
 from pis.models.metrics_snapshot import MetricsSnapshot
 from pis.models.portfolio import Portfolio
+
+logger = logging.getLogger(__name__)
 
 # Float equality tolerance for ``AlertOperator.EQ``.
 _EQ_TOLERANCE = 1e-12
@@ -131,12 +135,22 @@ def _breach_message(rule: AlertRule, observation: MetricObservation) -> str:
 class AlertEvaluator:
     """Evaluate active ``AlertRule`` rows against a metrics snapshot.
 
-    Persist ``AlertEvent`` on breach only. Never mutates ``holdings`` or places
-    orders (notify, don't trade).
+    Persist ``AlertEvent`` on breach only, then optionally invoke an
+    ``AlertNotifier`` (stub/log/webhook/email). Never mutates ``holdings`` or
+    places orders (notify, don't trade).
     """
 
-    def __init__(self, session: Session) -> None:
+    def __init__(
+        self,
+        session: Session,
+        *,
+        notifier: AlertNotifier | None = None,
+    ) -> None:
         self._session = session
+        # Default stub: persist events only (no external I/O).
+        self._notifier: AlertNotifier = (
+            notifier if notifier is not None else StubAlertNotifier()
+        )
 
     def evaluate(
         self,
@@ -148,7 +162,8 @@ class AlertEvaluator:
 
         Uses ``snapshot`` when provided; otherwise the latest ``metrics_snapshot``
         for the portfolio. Inactive rules are skipped. Missing metric values do
-        not create events.
+        not create events. After commit, each new event is passed to the
+        configured notifier (best-effort; failures are logged).
         """
         snap = snapshot if snapshot is not None else self._latest_snapshot(portfolio_id)
         if snap is None:
@@ -192,6 +207,14 @@ class AlertEvaluator:
             self._session.commit()
             for event in created:
                 self._session.refresh(event)
+                try:
+                    self._notifier.notify(event)
+                except Exception:  # noqa: BLE001 — notify is best-effort
+                    logger.exception(
+                        "alert notifier failed for event_id=%s portfolio_id=%s",
+                        event.id,
+                        portfolio_id,
+                    )
 
         holdings_after = self._holdings_fingerprint(portfolio_id)
         if holdings_before != holdings_after:

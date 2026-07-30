@@ -174,3 +174,63 @@ export interface DecisionsListParams {
   start?: string
   end?: string
 }
+
+/** `HoldingImportRowOut` — `src/pis/api/schemas.py` */
+export interface HoldingImportRowOut {
+  line_number: number
+  status: string
+  ticker?: string | null
+  portfolio_id?: string | null
+  quantity?: number | null
+  avg_cost?: number | null
+  holding_id?: number | null
+  message?: string | null
+}
+
+/** `HoldingImportErrorOut` */
+export interface HoldingImportErrorOut {
+  line_number: number
+  message: string
+}
+
+/** `HoldingImportReport` — HITL dry-run / apply result */
+export interface HoldingImportReport {
+  dry_run: boolean
+  applied_count: number
+  planned_count: number
+  error_count: number
+  rows: HoldingImportRowOut[]
+  errors: HoldingImportErrorOut[]
+}
+
+/** Alert metric keys — `src/pis/models/enums.py` AlertMetric */
+export type AlertMetric =
+  | 'drawdown'
+  | 'sector_weight_max'
+  | 'cash_min'
+  | 'sharpe'
+
+/** Alert comparison ops — `AlertOperator` */
+export type AlertOperator = 'lt' | 'lte' | 'gt' | 'gte' | 'eq'
+
+/** `AlertRuleOut` — `src/pis/api/routes_alerts.py` */
+export interface AlertRuleOut {
+  id: number
+  portfolio_id: string
+  metric: AlertMetric
+  operator: AlertOperator
+  threshold: number
+  active: boolean
+  created_at: string
+}
+
+/** `AlertEventOut` — `src/pis/api/routes_alerts.py` */
+export interface AlertEventOut {
+  id: number
+  rule_id: number
+  portfolio_id: string
+  triggered_at: string
+  metric_value: number
+  message?: string | null
+  details_json?: JsonObject | null
+}

@@ -13,6 +13,7 @@ from pis.models.base import Base
 from pis.models.enums import AssetType
 from pis.models.holding import Holding
 from pis.models.portfolio import DEFAULT_PORTFOLIO_ID, Portfolio
+from pis.models.user import User
 
 
 def _seed_portfolios(session, *portfolio_ids: str) -> None:
@@ -27,7 +28,7 @@ def _seed_portfolios(session, *portfolio_ids: str) -> None:
 def portfolio_client():
     settings = get_settings()
     engine = create_db_engine(settings.database_url)
-    tables = [Portfolio.__table__, Asset.__table__, Holding.__table__]
+    tables = [User.__table__, Portfolio.__table__, Asset.__table__, Holding.__table__]
     with engine.begin() as conn:
         for table in reversed(tables):
             conn.execute(text(f"DROP TABLE IF EXISTS {table.name} CASCADE"))
@@ -64,7 +65,7 @@ def sqlite_portfolio_client():
         connect_args={"check_same_thread": False},
         poolclass=StaticPool,
     )
-    tables = [Portfolio.__table__, Asset.__table__, Holding.__table__]
+    tables = [User.__table__, Portfolio.__table__, Asset.__table__, Holding.__table__]
     Base.metadata.create_all(engine, tables=tables)
     factory = create_session_factory(engine)
     session = factory()

@@ -3,6 +3,7 @@
 from pis.models.alert_event import AlertEvent
 from pis.models.alert_rule import AlertRule
 from pis.models.asset import Asset
+from pis.models.audit_log import AuditLog
 from pis.models.base import Base
 from pis.models.enums import AlertMetric, AlertOperator, AssetType, DecisionStatus
 from pis.models.fundamentals_snapshot import FundamentalsSnapshot
@@ -13,6 +14,7 @@ from pis.models.market_price import MarketPrice
 from pis.models.metrics_snapshot import MetricsSnapshot
 from pis.models.news_item import NewsItem
 from pis.models.portfolio import DEFAULT_PORTFOLIO_ID, Portfolio
+from pis.models.user import User, hash_api_key
 
 __all__ = [
     "AlertEvent",
@@ -21,6 +23,7 @@ __all__ = [
     "AlertRule",
     "Asset",
     "AssetType",
+    "AuditLog",
     "Base",
     "DecisionStatus",
     "DEFAULT_PORTFOLIO_ID",
@@ -32,4 +35,6 @@ __all__ = [
     "MetricsSnapshot",
     "NewsItem",
     "Portfolio",
+    "User",
+    "hash_api_key",
 ]

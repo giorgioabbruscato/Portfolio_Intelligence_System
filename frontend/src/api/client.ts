@@ -72,7 +72,12 @@ export function createApiClient(options: ApiClientOptions = {}) {
     if (!headers.has('Accept')) {
       headers.set('Accept', 'application/json')
     }
-    if (init.body != null && !headers.has('Content-Type')) {
+    // FormData must keep browser multipart boundary — never force JSON CT.
+    if (
+      init.body != null &&
+      !headers.has('Content-Type') &&
+      !(init.body instanceof FormData)
+    ) {
       headers.set('Content-Type', 'application/json')
     }
     const apiKey = currentApiKey()
@@ -126,6 +131,18 @@ export function createApiClient(options: ApiClientOptions = {}) {
       return request<T>(path, {
         method: 'POST',
         body: body === undefined ? undefined : JSON.stringify(body),
+      })
+    },
+
+    /** Multipart POST (e.g. CSV upload). Does not set Content-Type. */
+    postForm<T>(
+      path: string,
+      formData: FormData,
+      query?: Record<string, QueryValue>,
+    ): Promise<T> {
+      return request<T>(`${path}${buildQuery(query)}`, {
+        method: 'POST',
+        body: formData,
       })
     },
 

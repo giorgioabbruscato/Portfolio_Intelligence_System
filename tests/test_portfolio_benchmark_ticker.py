@@ -22,6 +22,7 @@ from pis.models.enums import AssetType
 from pis.models.holding import Holding
 from pis.models.market_price import MarketPrice
 from pis.models.portfolio import Portfolio
+from pis.models.user import User
 
 
 class _FakeFetcher:
@@ -43,6 +44,7 @@ def sqlite_session():
         poolclass=StaticPool,
     )
     tables = [
+        User.__table__,
         Portfolio.__table__,
         Asset.__table__,
         MarketPrice.__table__,

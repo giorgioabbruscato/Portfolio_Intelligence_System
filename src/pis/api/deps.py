@@ -5,24 +5,52 @@ from __future__ import annotations
 import secrets
 from collections.abc import Generator
 
-from fastapi import Header, HTTPException, Request, status
+from fastapi import Depends, Header, HTTPException, Request, status
+from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
 from pis.config import Settings, get_settings
 from pis.db.engine import create_session_factory
 from pis.models.portfolio import Portfolio
+from pis.models.user import User, hash_api_key
 
 API_KEY_HEADER = "X-API-Key"
 
 
-def require_portfolio(session: Session, portfolio_id: str) -> Portfolio:
-    """Return the portfolio row or raise 404 when ``portfolio_id`` is unknown."""
+def resolve_user_by_api_key(session: Session, raw_key: str | None) -> User | None:
+    """Look up a ``User`` by SHA-256 of the provided API key, or ``None``."""
+    provided = (raw_key or "").strip()
+    if not provided:
+        return None
+    digest = hash_api_key(provided)
+    return session.scalar(select(User).where(User.api_key_hash == digest))
+
+
+def require_portfolio(
+    session: Session,
+    portfolio_id: str,
+    *,
+    owner: User | None = None,
+) -> Portfolio:
+    """Return the portfolio row or raise 404 when missing / not owned.
+
+    When ``owner`` is set (multi-user key resolved), portfolios owned by another
+    user are treated as not found (404) so existence is not leaked. Unowned
+    rows (``owner_user_id IS NULL``, e.g. seeded ``default``) remain visible
+    for single-tenant / legacy compatibility.
+    """
     portfolio = session.get(Portfolio, portfolio_id)
     if portfolio is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="portfolio not found",
         )
+    if owner is not None and portfolio.owner_user_id is not None:
+        if portfolio.owner_user_id != owner.id:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="portfolio not found",
+            )
     return portfolio
 
 
@@ -34,27 +62,6 @@ def _app_settings(request: Request) -> Settings:
     return get_settings()
 
 
-def require_api_key(
-    request: Request,
-    x_api_key: str | None = Header(default=None, alias=API_KEY_HEADER),
-) -> None:
-    """Enforce ``X-API-Key`` on write/advise when ``PIS_API_KEY`` is configured.
-
-    When ``pis_api_key`` is empty/unset, auth is disabled (local/dev/tests).
-    ``GET /health`` and other read routes must not depend on this.
-    """
-    expected = (_app_settings(request).pis_api_key or "").strip()
-    if not expected:
-        return
-    provided = (x_api_key or "").strip()
-    if not provided or not secrets.compare_digest(provided, expected):
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid or missing API key",
-            headers={"WWW-Authenticate": API_KEY_HEADER},
-        )
-
-
 def get_db_session(request: Request) -> Generator[Session, None, None]:
     """Yield a session bound to the app lifespan engine."""
     engine = request.app.state.engine
@@ -64,3 +71,52 @@ def get_db_session(request: Request) -> Generator[Session, None, None]:
         yield session
     finally:
         session.close()
+
+
+def require_api_key(
+    request: Request,
+    session: Session = Depends(get_db_session),
+    x_api_key: str | None = Header(default=None, alias=API_KEY_HEADER),
+) -> None:
+    """Enforce ``X-API-Key`` on write/advise/confirm/import when ``PIS_API_KEY`` is set.
+
+    When ``pis_api_key`` is empty/unset, the global gate is off (local/dev/tests).
+    When set, the header must match the global key. If ``pis_multi_user`` is on,
+    a key that resolves to a ``User`` via ``users.api_key_hash`` is also accepted.
+    ``GET /health`` and SPA static mounts must not depend on this.
+    """
+    settings = _app_settings(request)
+    expected = (settings.pis_api_key or "").strip()
+    if not expected:
+        return
+    provided = (x_api_key or "").strip()
+    if not provided:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or missing API key",
+            headers={"WWW-Authenticate": API_KEY_HEADER},
+        )
+    if secrets.compare_digest(provided, expected):
+        return
+    if settings.pis_multi_user and resolve_user_by_api_key(session, provided) is not None:
+        return
+    raise HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail="Invalid or missing API key",
+        headers={"WWW-Authenticate": API_KEY_HEADER},
+    )
+
+
+def get_current_user(
+    request: Request,
+    session: Session = Depends(get_db_session),
+    x_api_key: str | None = Header(default=None, alias=API_KEY_HEADER),
+) -> User | None:
+    """Resolve optional multi-user identity from ``X-API-Key`` (hash lookup).
+
+    Returns ``None`` when ``pis_multi_user`` is off (single-tenant), or when the
+    header is missing/empty or does not match any ``users.api_key_hash``.
+    """
+    if not _app_settings(request).pis_multi_user:
+        return None
+    return resolve_user_by_api_key(session, x_api_key)

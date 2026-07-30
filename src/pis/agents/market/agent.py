@@ -52,7 +52,9 @@ class MarketAgent:
     ) -> Asset:
         """Create the asset if missing; return the existing row otherwise.
 
-        Ticker uniqueness is enforced by ``uq_assets_ticker``.
+        Accepts any ``AssetType`` value (``ETF``, ``STOCK``, ``BOND``,
+        ``CRYPTO``, ``CASH``). Ticker uniqueness is enforced by
+        ``uq_assets_ticker``.
         """
         normalized = ticker.strip().upper()
         existing = self._session.scalar(select(Asset).where(Asset.ticker == normalized))

@@ -8,7 +8,7 @@ Stack UI: React + TypeScript (Vite SPA in `frontend/`), design system `DESIGN.md
 Sezioni **0–11**: MVP + usabilità + multi-portfolio + hardening (completate; dashboard Jinja MVP legacy da deprecare in §17).  
 Sezioni **12–16**: feature product chiuse (portfolio entity, analytics depth, cash/FX/benchmark, decision lifecycle, …). Nessun task di esecuzione ordini/trade automatici; Advisor e decisioni restano proposta/memoria only.  
 Sezione **17**: Product UI (React SPA) — aperta.  
-Sezioni **24+**: documentazione di sistema (§24) poi feature rimanenti (§25–§30; ex §18–§23). **Obbligo documentazione (§24+):** ogni task checklist deve aggiornare i docs rilevanti (`docs/architecture.md`, `docs/schema.md`, `docs/api.md`, `docs/agents.md`, `docs/configuration.md`, `README.md` / `README_SETUP.md`, `.env.example` se nuovi knobs) e la **Verifica** deve includere l’allineamento docs. Non marcare `- [x]` se il codice cambia comportamento/API/schema/config senza docs aggiornati.
+Sezioni **24+**: documentazione di sistema (§24) poi feature rimanenti (§25–§30; ex §18–§23), poi **§31 Documentazione end-user**. **Obbligo documentazione (§24+):** ogni task checklist deve aggiornare i docs rilevanti (`docs/architecture.md`, `docs/schema.md`, `docs/api.md`, `docs/agents.md`, `docs/configuration.md`, `docs/user-guide.md`, `README.md` / `README_SETUP.md`, `.env.example` se nuovi knobs) e la **Verifica** deve includere l’allineamento docs. **Da §27 in poi:** ogni item che cambia UX/UI/API usabile dall’utente deve aggiornare anche la guida end-user (`docs/user-guide.md`); se il file non esiste ancora, creare/estendere la sezione pertinente nell’item stesso. Non marcare `- [x]` se il codice cambia comportamento/API/schema/config (o superficie utente) senza docs aggiornati.
 
 ---
 
@@ -448,9 +448,9 @@ Prerequisiti API: holdings/metrics/advise/journal/confirm già in MVP; portfolio
   - Verifica: patch portfolio riflettuto in UI metrics/overview
 - [x] Decision timeline Accept/Reject/Outcome dopo §15
   - Verifica: timeline filtrabile; azioni HITL non mutano holdings
-- [ ] Alerts list read-only (rules/events) dopo §25 — notify, don’t trade
+- [x] Alerts list read-only (rules/events) dopo §25 — notify, don’t trade
   - Verifica: lista eventi/regole; nessuna CTA auto-rebalance/trade
-- [ ] Import CSV: upload + preview dry-run + conferma apply esplicita dopo §26
+- [x] Import CSV: upload + preview dry-run + conferma apply esplicita dopo §26
   - Verifica: dry-run non applica; apply solo su confirm utente
 - [x] DoD FE: `npm run build` + `npm test` verdi; `docs/architecture.md` aggiornato (UI = React SPA `frontend/`, non Jinja); README quick start FE; Jinja rimossa o redirect-only; regressione no-trade (grep FE + API)
   - Verifica: checklist sopra soddisfatta; nessun path trade automatico in docs/UI
@@ -494,13 +494,13 @@ Obiettivo: soglie e job periodici che notificano; mai eseguire ordini.
   - Verifica: snapshot sotto/sopra soglia → event creato / non creato come atteso; docs descrivono regole valute (notify, don’t trade)
 - [x] API: `GET/POST /alerts/rules`, `GET /alerts/events` (portfolio-scoped) + aggiornare `docs/api.md`
   - Verifica: TestClient create rule → evaluate → event listabile; catalogo API allineato
-- [ ] Job/script schedulato: `compute_and_persist` + evaluate alerts (`scripts/` o compose profile) + documentare in `README.md` / `docs/configuration.md`
+- [x] Job/script schedulato: `compute_and_persist` + evaluate alerts (`scripts/` o compose profile) + documentare in `README.md` / `docs/configuration.md`
   - Verifica: dry-run/test exit 0; docs con comandi; nessun side-effect su holdings
-- [ ] Notifier opzionale (webhook/email) dietro protocollo; default stub/log + knobs in `docs/configuration.md` / `.env.example` se introdotti
+- [x] Notifier opzionale (webhook/email) dietro protocollo; default stub/log + knobs in `docs/configuration.md` / `.env.example` se introdotti
   - Verifica: fake notifier chiamato su breach; senza config → solo persist event; docs/env allineati
-- [ ] Documentare in docs + README: alert ≠ trade; nessun auto-rebalance
+- [x] Documentare in docs + README: alert ≠ trade; nessun auto-rebalance
   - Verifica: nota esplicita in `docs/architecture.md` o `README.md`
-- [ ] UI alerts read-only: vedi §17.7 (React SPA) + nota UI in `docs/architecture.md` se cambia superficie
+- [x] UI alerts read-only: vedi §17.7 (React SPA) + nota UI in `docs/architecture.md` se cambia superficie
   - Verifica: lista rules/events in SPA; nessuna CTA trade/auto-rebalance; docs UI coerenti
 
 ---
@@ -510,13 +510,13 @@ Obiettivo: soglie e job periodici che notificano; mai eseguire ordini.
 Obiettivo: CSV holdings con dry-run HITL; export dati. Apply muta holdings solo su conferma esplicita utente.  
 **Docs obbligatori:** aggiornare `docs/api.md`, `docs/architecture.md` (flusso dry-run→confirm), `README.md` dove serve.
 
-- [ ] Parser CSV holdings (ticker, quantity, avg_cost, opz. portfolio) in `src/pis/` (servizio dedicato) + nota formato in docs/README
+- [x] Parser CSV holdings (ticker, quantity, avg_cost, opz. portfolio) in `src/pis/` (servizio dedicato) + nota formato in docs/README
   - Verifica: CSV fixture → row parse ok; riga invalida → errore per-riga; formato colonne documentato
-- [ ] Endpoint `POST /holdings/import` con `dry_run=true|false`: dry-run report; apply upsert solo se false + auth + `docs/api.md`
+- [x] Endpoint `POST /holdings/import` con `dry_run=true|false`: dry-run report; apply upsert solo se false + auth + `docs/api.md`
   - Verifica: dry-run non scrive DB; apply crea/aggiorna holdings; report errori; API doc allineata (HITL)
-- [ ] Export: `GET` CSV/JSON holdings, metrics history, journal entries (portfolio-scoped) + `docs/api.md`
+- [x] Export: `GET` CSV/JSON holdings, metrics history, journal entries (portfolio-scoped) + `docs/api.md`
   - Verifica: TestClient export → contenuto atteso; portfolio B non include A; export documentato
-- [ ] UI import CSV (upload + dry-run preview + confirm apply): vedi §17.7 (React SPA) + docs architecture se serve
+- [x] UI import CSV (upload + dry-run preview + confirm apply): vedi §17.7 (React SPA) + docs architecture se serve
   - Verifica: UI presente; apply richiede azione esplicita; dry-run non muta DB; docs coerenti
 
 ---
@@ -524,71 +524,93 @@ Obiettivo: CSV holdings con dry-run HITL; export dati. Apply muta holdings solo 
 ## 27. Universo asset esteso
 
 Obiettivo: tipi oltre ETF/STOCK. Niente options/derivatives in questo tranche.  
-**Docs obbligatori:** `docs/schema.md`, `docs/agents.md` (limiti fetcher), README limiti prodotto.
+**Docs obbligatori:** `docs/schema.md`, `docs/agents.md` (limiti fetcher), README limiti prodotto, `docs/user-guide.md` (tipi asset in holdings/metrics; limiti prodotto).
 
-- [ ] Estendere `AssetType` in `src/pis/models/enums.py`: `BOND`, `CRYPTO` (+ `CASH` se non già in §14) + `docs/schema.md`
+- [x] Estendere `AssetType` in `src/pis/models/enums.py`: `BOND`, `CRYPTO` (+ `CASH` se non già in §14) + `docs/schema.md`
   - Verifica: test enum serializzazione; migrazione DB se tipo DB-enum; enum documentato in schema
-- [ ] MarketAgent.upsert_asset accetta nuovi tipi; fetch prezzi via adapter; documentare limiti yfinance in `docs/agents.md`
-  - Verifica: upsert BOND/CRYPTO; mock fetch → OHLCV store; limiti adapter in docs
-- [ ] Analytics exposures raggruppano per nuovi tipi/settori senza rompere ETF/STOCK + nota in `docs/agents.md` / architecture
-  - Verifica: portfolio misto → exposures_json chiavi tipo coerenti; docs aggiornate
-- [ ] Documentare in `docs/schema.md` / README: no options, futures, derivatives in questo tranche
-  - Verifica: nota limiti presente e coerente con enum
+- [x] MarketAgent.upsert_asset accetta nuovi tipi; fetch prezzi via adapter; documentare limiti yfinance in `docs/agents.md` + nota tipi BOND/CRYPTO in `docs/user-guide.md`
+  - Verifica: upsert BOND/CRYPTO; mock fetch → OHLCV store; limiti adapter in docs; user-guide menziona i nuovi tipi
+- [x] Analytics exposures raggruppano per nuovi tipi/settori senza rompere ETF/STOCK + nota in `docs/agents.md` / architecture + `docs/user-guide.md` (metrics/exposures)
+  - Verifica: portfolio misto → exposures_json chiavi tipo coerenti; docs sistema e user-guide aggiornate
+- [x] Documentare in `docs/schema.md` / README / `docs/user-guide.md`: no options, futures, derivatives in questo tranche
+  - Verifica: nota limiti presente e coerente con enum (schema, README, user-guide)
 
 ---
 
 ## 28. Auth multi-utente & ownership
 
 Obiettivo: isolation per utente oltre API-key condivisa. `/health` resta pubblico.  
-**Docs obbligatori:** `docs/schema.md`, `docs/api.md`, `docs/configuration.md`, `.env.example` se nuovi knobs.
+**Docs obbligatori:** `docs/schema.md`, `docs/api.md`, `docs/configuration.md`, `docs/user-guide.md` (auth pratica, isolation), `.env.example` se nuovi knobs.
 
-- [ ] Modello `User` (+ API key o credential hash) e ownership `portfolios.owner_user_id` (o tabella link) + `docs/schema.md`
-  - Verifica: create user + portfolio owned; CRUD round-trip; schema doc users/ownership
-- [ ] Middleware/deps: risolvere utente da header/key; scope query portfolio/holdings all’owner + `docs/api.md` / configuration
-  - Verifica: user A non lista holdings/portfolio di B → 404/403; A vede i propri; auth flow documentato
-- [ ] Proteggere write/advise/confirm/import; `/health` e eventuali static pubblici senza auth utente + `docs/api.md`
-  - Verifica: senza credenziali → 401 sulle protette; health 200; matrice auth in docs
-- [ ] Audit log: record su advise, confirm/reject, mutate holdings (chi, cosa, when) + `docs/schema.md`
+- [x] Modello `User` (+ API key o credential hash) e ownership `portfolios.owner_user_id` (o tabella link) + `docs/schema.md` + nota ownership in `docs/user-guide.md`
+  - Verifica: create user + portfolio owned; CRUD round-trip; schema doc users/ownership; user-guide spiega isolation
+- [x] Middleware/deps: risolvere utente da header/key; scope query portfolio/holdings all’owner + `docs/api.md` / configuration + `docs/user-guide.md`
+  - Verifica: user A non lista holdings/portfolio di B → 404/403; A vede i propri; auth flow documentato in api + user-guide
+- [x] Proteggere write/advise/confirm/import; `/health` e eventuali static pubblici senza auth utente + `docs/api.md` + `docs/user-guide.md`
+  - Verifica: senza credenziali → 401 sulle protette; health 200; matrice auth in docs; user-guide dice cosa richiede chiave
+- [x] Audit log: record su advise, confirm/reject, mutate holdings (chi, cosa, when) + `docs/schema.md` + nota breve in `docs/user-guide.md` se visibile all’utente
   - Verifica: dopo advise+confirm, ≥2 audit row con user_id e action; audit documentato
-- [ ] Migrazione + doc `docs/schema.md` users/ownership/audit
-  - Verifica: schema e `alembic upgrade head` ok su DB test; docs allineati
-- [ ] Retrocompat: mode single-tenant (API-key globale) ancora supportato via settings + `docs/configuration.md` / `.env.example`
-  - Verifica: con multi-user off, test API esistenti restano verdi; toggle documentato
+- [x] Migrazione + doc `docs/schema.md` users/ownership/audit + allineare `docs/user-guide.md` se cambia il modello utente
+  - Verifica: schema e `alembic upgrade head` ok su DB test; docs sistema e user-guide allineati
+- [x] Retrocompat: mode single-tenant (API-key globale) ancora supportato via settings + `docs/configuration.md` / `.env.example` + `docs/user-guide.md`
+  - Verifica: con multi-user off, test API esistenti restano verdi; toggle documentato in configuration e user-guide
 
 ---
 
 ## 29. Broker sync read-only (HITL)
 
 Obiettivo: leggere posizioni da broker e proporre sync; applicare solo dopo confirm utente. **Mai** place order.  
-**Docs obbligatori:** `docs/agents.md`, `docs/api.md`, `docs/configuration.md`, `README.md`, `.env.example` (placeholder credenziali).
+**Docs obbligatori:** `docs/agents.md`, `docs/api.md`, `docs/configuration.md`, `README.md`, `docs/user-guide.md` (preview → confirm; no place order), `.env.example` (placeholder credenziali).
 
-- [ ] Protocollo `BrokerPositionReader` in `src/pis/agents/market/` (o `brokers/`): lista posizioni normalizzate + `docs/agents.md`
-  - Verifica: fake broker → posizioni fixture; protocollo documentato; nessun metodo place_order in docs/API
-- [ ] Servizio diff: broker positions vs holdings DB → proposed upserts/deletes (report) + nota HITL in architecture
-  - Verifica: mismatch fixture → diff con add/update attesi; nessun write finché non confirm; flusso preview documentato
-- [ ] Endpoint `POST /brokers/sync/preview` e `POST /brokers/sync/confirm` (confirm applica upsert holdings) + `docs/api.md`
-  - Verifica: preview no DB mutate; confirm aggiorna holdings; nessun endpoint place_order; API doc allineata
-- [ ] Enforce: adapter non espone metodi di trading; grep/test isolation “no order” + nota in `docs/agents.md`
-  - Verifica: API pubblica reader senza `place_order` / `execute`; test o assertion dir(); docs isolation
-- [ ] Documentare HITL sync in README; credenziali broker solo via `.env` / settings + `docs/configuration.md`
-  - Verifica: `.env.example` placeholder senza secret; README flusso preview → confirm; configuration allineata
+- [x] Protocollo `BrokerPositionReader` in `src/pis/agents/market/` (o `brokers/`): lista posizioni normalizzate + `docs/agents.md` + cenni in `docs/user-guide.md`
+  - Verifica: fake broker → posizioni fixture; protocollo documentato; nessun metodo place_order in docs/API/user-guide
+- [x] Servizio diff: broker positions vs holdings DB → proposed upserts/deletes (report) + nota HITL in architecture + flusso preview in `docs/user-guide.md`
+  - Verifica: mismatch fixture → diff con add/update attesi; nessun write finché non confirm; flusso preview documentato (architecture + user-guide)
+- [x] Endpoint `POST /brokers/sync/preview` e `POST /brokers/sync/confirm` (confirm applica upsert holdings) + `docs/api.md` + `docs/user-guide.md`
+  - Verifica: preview no DB mutate; confirm aggiorna holdings; nessun endpoint place_order; API doc e user-guide allineati
+- [x] Enforce: adapter non espone metodi di trading; grep/test isolation “no order” + nota in `docs/agents.md` + `docs/user-guide.md`
+  - Verifica: API pubblica reader senza `place_order` / `execute`; test o assertion dir(); docs isolation (agents + user-guide)
+- [x] Documentare HITL sync in README e `docs/user-guide.md`; credenziali broker solo via `.env` / settings + `docs/configuration.md`
+  - Verifica: `.env.example` placeholder senza secret; README + user-guide flusso preview → confirm; configuration allineata
 
 ---
 
 ## 30. Production readiness
 
 Obiettivo: operabilità oltre laptop; DoD prodotto senza tradire HITL.  
-**Docs obbligatori:** `README.md` / `README_SETUP.md`, `docs/deploy.md` (o sezione equivalente), `docs/architecture.md`, checklist filosofia.
+**Docs obbligatori:** `README.md` / `README_SETUP.md`, `docs/deploy.md` (o sezione equivalente), `docs/architecture.md`, `docs/user-guide.md` (rate limit, ops utente/operatore), checklist filosofia.
 
-- [ ] Rate limiting su write/advise (middleware o dependency); health escluso + nota in `docs/api.md` / configuration
-  - Verifica: N+1 richieste rapide → 429 su route protetta; health ok; limiti documentati
-- [ ] Documentare backup/restore volume Postgres + `alembic` in `README.md` o `README_SETUP.md`
-  - Verifica: sezione backup presente con comandi copy-paste
-- [ ] Checklist deploy (compose prod / reverse proxy / env): file `docs/deploy.md` o sezione README + link da `docs/README.md`
-  - Verifica: checklist elenca DB, migrations, `PIS_API_KEY`, provider LLM/embeddings, no trade; hub docs aggiornato
-- [ ] Aggiornare README flusso e2e prodotto (portfolio entity → analytics depth → advise → accept/reject → outcome → alerts)
-  - Verifica: quick start riflette endpoint nuovi senza citare esecuzione ordini come feature; docs API coerenti
-- [ ] Definition of Done prodotto: `pytest -q` + `pytest -m integration` verdi con fake/stub; CI verde + nota in `docs/contributing.md`
+- [x] Rate limiting su write/advise (middleware o dependency); health escluso + nota in `docs/api.md` / configuration + `docs/user-guide.md` (429)
+  - Verifica: N+1 richieste rapide → 429 su route protetta; health ok; limiti documentati in api e user-guide
+- [x] Documentare backup/restore volume Postgres + `alembic` in `README.md` o `README_SETUP.md` + cenni operativi in `docs/user-guide.md`
+  - Verifica: sezione backup presente con comandi copy-paste; user-guide linka o riassume per operatore
+- [x] Checklist deploy (compose prod / reverse proxy / env): file `docs/deploy.md` o sezione README + link da `docs/README.md` + nota in `docs/user-guide.md`
+  - Verifica: checklist elenca DB, migrations, `PIS_API_KEY`, provider LLM/embeddings, no trade; hub docs e user-guide aggiornati
+- [x] Aggiornare README e `docs/user-guide.md` flusso e2e prodotto (portfolio entity → analytics depth → advise → accept/reject → outcome → alerts)
+  - Verifica: quick start e user-guide riflettono endpoint nuovi senza citare esecuzione ordini come feature; docs API coerenti
+- [x] Definition of Done prodotto: `pytest -q` + `pytest -m integration` verdi con fake/stub; CI verde + nota in `docs/contributing.md` + conferma DoD in `docs/user-guide.md` (prodotto usabile)
   - Verifica: suite locale/CI passa senza `OPENAI_API_KEY`; DoD documentato
-- [ ] Revisione finale filosofia: Python=Math, LLM=Insight, HITL, Memory First — checklist in docs
-  - Verifica: `docs/architecture.md` aggiornato con flussi 12–29 rilevanti; nessun path trade automatico
+- [x] Revisione finale filosofia: Python=Math, LLM=Insight, HITL, Memory First — checklist in docs + disclaimer HITL in `docs/user-guide.md`
+  - Verifica: `docs/architecture.md` aggiornato con flussi 12–29 rilevanti; user-guide senza path trade automatico; nessun path trade automatico
+
+---
+
+## 31. Documentazione end-user
+
+Obiettivo: guida navigabile in inglese per chi usa la SPA / il flusso HITL, non per chi modifica il codice. Path canonico: `docs/user-guide.md`. Proposals only — nessun path di trade automatico.  
+Se un item §27–§30 è stato implementato prima di questa sezione, la guida deve già includere quelle superfici; qui si completa e chiude il DoD end-user.
+
+- [x] Creare `docs/user-guide.md` con: cos’è il prodotto, filosofia HITL in linguaggio non-tecnico, disclaimer “proposals only / no automatic trades”
+  - Verifica: file presente; sezioni intro + HITL + disclaimer; nessun path trade automatico
+- [x] Sezioni per pagina SPA attuale: Overview, Holdings (CRUD + CSV dry-run→confirm), Metrics (numeri da Analytics), Journal, Decisions (advise → accept/reject → outcome), Alerts (notify, don’t trade)
+  - Verifica: ogni route SPA ha una sezione; Holdings documenta dry-run vs apply; Alerts senza CTA trade
+- [x] Flusso end-to-end utente: fetch/metrics → advise → accept/reject → outcome; cash/benchmark/base currency dove già in UI
+  - Verifica: walkthrough e2e presente; coerenza con README quick start senza contraddizioni HITL
+- [x] Auth pratica: quando serve `X-API-Key` / impostazione FE; `/health` pubblico
+  - Verifica: sezione auth spiega chiave FE e health pubblico; nessun secret reale
+- [x] Limiti prodotto attuali (tipi asset, no trade, stub LLM) + link a docs di sistema per operatori
+  - Verifica: limiti espliciti; link a `docs/README.md` / configuration / architecture
+- [x] Collegare la guida da `docs/README.md` (catalog + reading order “End user”) e da `README.md` (link breve)
+  - Verifica: hub e README linkano `docs/user-guide.md`; nessun orphan
+- [x] DoD §31: un utente senza codice capisce come usare la SPA e il flusso HITL; nessun path trade automatico nella guida
+  - Verifica: item 1–6 sopra `- [x]`; grep guida senza `execute_trade` / auto-trade come feature

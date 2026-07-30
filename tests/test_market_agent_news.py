@@ -14,6 +14,7 @@ from pis.models.enums import AssetType
 from pis.models.holding import Holding
 from pis.models.news_item import NewsItem
 from pis.models.portfolio import DEFAULT_PORTFOLIO_ID, Portfolio
+from pis.models.user import User
 
 
 @pytest.fixture
@@ -23,10 +24,13 @@ def news_session():
         conn.execute(text("DROP TABLE IF EXISTS news_items CASCADE"))
         conn.execute(text("DROP TABLE IF EXISTS holdings CASCADE"))
         conn.execute(text("DROP TABLE IF EXISTS portfolios CASCADE"))
+        conn.execute(text("DROP TABLE IF EXISTS audit_log CASCADE"))
+        conn.execute(text("DROP TABLE IF EXISTS users CASCADE"))
         conn.execute(text("DROP TABLE IF EXISTS assets CASCADE"))
     Base.metadata.create_all(
         engine,
         tables=[
+            User.__table__,
             Portfolio.__table__,
             Asset.__table__,
             Holding.__table__,
@@ -53,6 +57,8 @@ def news_session():
             conn.execute(text("DROP TABLE IF EXISTS news_items CASCADE"))
             conn.execute(text("DROP TABLE IF EXISTS holdings CASCADE"))
             conn.execute(text("DROP TABLE IF EXISTS portfolios CASCADE"))
+            conn.execute(text("DROP TABLE IF EXISTS audit_log CASCADE"))
+            conn.execute(text("DROP TABLE IF EXISTS users CASCADE"))
             conn.execute(text("DROP TABLE IF EXISTS assets CASCADE"))
         engine.dispose()
 

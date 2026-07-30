@@ -46,6 +46,20 @@ VERIFY_INTEGRATION=1 bash scripts/verify_gate.sh
 
 Env template: [`.env.example`](../.env.example). Never commit `.env` or real secrets ([`docs/configuration.md`](configuration.md)).
 
+## Product Definition of Done (tests + CI)
+
+The product tranche is **usable** when local and CI suites pass with **safe defaults** — no live OpenAI calls:
+
+| Gate | Command / job | Expected |
+|------|---------------|----------|
+| Unit | `pytest -q` | Green; `@pytest.mark.integration` deselected by default |
+| Integration | `pytest -m integration` (Docker DB healthy) | Green against Compose Timescale/PGVector |
+| CI | [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) on every **push** / **pull_request** | Unit job + integration job (compose up → `pytest -m integration`) |
+
+**No `OPENAI_API_KEY` required.** Local and CI use `EMBEDDING_PROVIDER=fake` and `LLM_PROVIDER=stub` (see CI `env:` and [`.env.example`](../.env.example)). Analytics remains Python-only; Advisor stub returns structured proposals without network.
+
+Before marking a TODO item done, also run `bash scripts/verify_gate.sh` (and `VERIFY_INTEGRATION=1 …` when the Verifica needs the DB). End-user confirmation that the product is usable (HITL flow, no auto-trade): [`docs/user-guide.md`](user-guide.md#product-definition-of-done).
+
 ## First-change checklist
 
 Before your first substantive edit:

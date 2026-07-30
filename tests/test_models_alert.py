@@ -11,6 +11,8 @@ from pis.models.alert_rule import AlertRule
 from pis.models.base import Base
 from pis.models.enums import AlertMetric, AlertOperator
 from pis.models.portfolio import DEFAULT_PORTFOLIO_ID, Portfolio
+from pis.models.audit_log import AuditLog
+from pis.models.user import User
 
 
 @pytest.fixture
@@ -18,7 +20,7 @@ def alert_session():
     engine = create_db_engine()
     Base.metadata.create_all(
         engine,
-        tables=[Portfolio.__table__, AlertRule.__table__, AlertEvent.__table__],
+        tables=[User.__table__, Portfolio.__table__, AlertRule.__table__, AlertEvent.__table__],
     )
     factory = create_session_factory(engine)
     session = factory()
@@ -39,6 +41,8 @@ def alert_session():
         AlertEvent.__table__.drop(engine, checkfirst=True)
         AlertRule.__table__.drop(engine, checkfirst=True)
         Portfolio.__table__.drop(engine, checkfirst=True)
+        AuditLog.__table__.drop(engine, checkfirst=True)
+        User.__table__.drop(engine, checkfirst=True)
         engine.dispose()
 
 

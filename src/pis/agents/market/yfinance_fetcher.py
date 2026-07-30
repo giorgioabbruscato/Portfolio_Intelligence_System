@@ -1,4 +1,10 @@
-"""yfinance-backed ``PriceFetcher`` adapter (no LLM)."""
+"""yfinance-backed ``PriceFetcher`` adapter (no LLM).
+
+Limits (also in ``docs/agents.md``): unofficial/delayed Yahoo data; stocks/ETFs
+are best supported; crypto often needs ``BTC-USD``-style tickers; individual
+bonds are poorly covered (prefer bond ETFs); ``CASH`` is not a price series;
+empty frames for unknown tickers; subject to rate limits / schema drift.
+"""
 
 from __future__ import annotations
 
@@ -13,7 +19,7 @@ from pis.agents.market.fetcher import OhlcvBar
 
 
 class YFinancePriceFetcher:
-    """Fetch OHLCV bars via the ``yfinance`` library."""
+    """Fetch OHLCV bars via the ``yfinance`` library (see module limits)."""
 
     def __init__(self, download: Any | None = None) -> None:
         # Injectable for tests; defaults to ``yf.download``.

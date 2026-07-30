@@ -1,4 +1,4 @@
-# Example crontab entries for Portfolio Intelligence System price refresh.
+# Example crontab entries for Portfolio Intelligence System jobs.
 # Install (edit paths first): crontab -e  → paste one or more lines.
 #
 # Prerequisites:
@@ -7,11 +7,12 @@
 #   - `.env` with a working `DATABASE_URL` (host-reachable Postgres)
 #
 # Replace REPO_ROOT with the absolute path to this repository.
-# Logs go to scripts/fetch_prices.cron.log under the repo (create/rotate as needed).
+# Logs go under scripts/*.cron.log (create/rotate as needed).
 
 SHELL=/bin/bash
 PATH=/usr/local/bin:/usr/bin:/bin
 
+# --- Price refresh (MarketAgent; OHLCV only — no trades) ---
 # Weekdays at 18:00 local time — short lookback after US cash close.
 # One ticker per line (the CLI accepts a single ticker).
 0 18 * * 1-5 cd REPO_ROOT && . .venv/bin/activate && python scripts/fetch_prices.py SPY --period 5d >> scripts/fetch_prices.cron.log 2>&1
@@ -19,3 +20,12 @@ PATH=/usr/local/bin:/usr/bin:/bin
 
 # Optional dry-run (fetch only, no DB writes) — useful to validate the job wiring:
 # 0 18 * * 1-5 cd REPO_ROOT && . .venv/bin/activate && python scripts/fetch_prices.py SPY --period 5d --dry-run >> scripts/fetch_prices.cron.log 2>&1
+
+# --- Metrics + alerts (AnalyticsAgent.compute_and_persist + AlertEvaluator) ---
+# Notify only: writes metrics_snapshot / alert_events; never mutates holdings or trades.
+# Weekdays at 18:15 — after price refresh so snapshots see fresh marks.
+15 18 * * 1-5 cd REPO_ROOT && . .venv/bin/activate && python scripts/run_alerts.py >> scripts/run_alerts.cron.log 2>&1
+
+# Optional: single portfolio, or dry-run (no DB writes):
+# 15 18 * * 1-5 cd REPO_ROOT && . .venv/bin/activate && python scripts/run_alerts.py --portfolio-id default >> scripts/run_alerts.cron.log 2>&1
+# 15 18 * * 1-5 cd REPO_ROOT && . .venv/bin/activate && python scripts/run_alerts.py --dry-run >> scripts/run_alerts.cron.log 2>&1

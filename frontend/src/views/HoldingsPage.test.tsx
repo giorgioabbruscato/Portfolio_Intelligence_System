@@ -51,6 +51,42 @@ function mockHoldingsApi(options?: {
         return Promise.resolve(jsonResponse({ detail: 'not found' }, 404))
       }
 
+      if (url.includes('/holdings/import') && method === 'POST') {
+        const dryRun = !url.includes('dry_run=false')
+        const report = {
+          dry_run: dryRun,
+          applied_count: dryRun ? 0 : 1,
+          planned_count: 1,
+          error_count: 0,
+          rows: [
+            {
+              line_number: 2,
+              status: dryRun ? 'planned' : 'applied',
+              ticker: 'VWCE',
+              portfolio_id: 'default',
+              quantity: 10.5,
+              avg_cost: 80.25,
+              holding_id: dryRun ? null : 201,
+              message: null,
+            },
+          ],
+          errors: [],
+        }
+        if (!dryRun) {
+          holdings = [
+            {
+              id: 201,
+              portfolio_id: 'default',
+              asset_id: 77,
+              quantity: 10.5,
+              avg_cost: 80.25,
+              updated_at: '2026-07-30T15:00:00Z',
+            },
+          ]
+        }
+        return Promise.resolve(jsonResponse(report))
+      }
+
       if (url.includes('/holdings/upsert') && method === 'POST') {
         const body = JSON.parse(String(init?.body ?? '{}')) as {
           portfolio_id?: string
@@ -192,5 +228,102 @@ describe('Vista Holdings (§17.4)', () => {
     expect(
       screen.queryByRole('button', { name: /execute trade/i }),
     ).not.toBeInTheDocument()
+  })
+})
+
+describe('Import CSV (§17.7 / §26 HITL)', () => {
+  beforeEach(() => {
+    clearLocalApiKey()
+    setLocalApiKey('mock-ui-key')
+  })
+
+  afterEach(() => {
+    clearLocalApiKey()
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
+  it('dry-run preview does not apply; apply only on confirm', async () => {
+    const fetchMock = mockHoldingsApi({ initialHoldings: [] })
+    vi.stubGlobal('fetch', fetchMock)
+    renderHoldings()
+
+    await waitFor(() => {
+      expect(screen.getByTestId('holdings-import')).toBeInTheDocument()
+    })
+
+    const file = new File(
+      ['ticker,quantity,avg_cost\nVWCE,10.5,80.25\n'],
+      'holdings.csv',
+      { type: 'text/csv' },
+    )
+    const input = screen.getByTestId('holdings-import-file')
+    fireEvent.change(input, { target: { files: [file] } })
+
+    expect(screen.getByTestId('holdings-import-apply')).toBeDisabled()
+
+    fireEvent.click(screen.getByTestId('holdings-import-preview'))
+
+    await waitFor(() => {
+      expect(screen.getByTestId('holdings-import-report')).toBeInTheDocument()
+    })
+    expect(screen.getByTestId('holdings-import-report')).toHaveAttribute(
+      'data-dry-run',
+      'true',
+    )
+    expect(screen.getByTestId('holdings-import-summary')).toHaveTextContent(
+      /dry-run/i,
+    )
+    expect(screen.getByTestId('holdings-empty')).toBeInTheDocument()
+
+    const previewCalls = fetchMock.mock.calls.filter((call) => {
+      const url = String(call[0])
+      const method = String((call[1] as RequestInit | undefined)?.method ?? 'GET')
+      return url.includes('/holdings/import') && method.toUpperCase() === 'POST'
+    })
+    expect(previewCalls).toHaveLength(1)
+    expect(String(previewCalls[0][0])).toMatch(/dry_run=true/)
+    expect(String(previewCalls[0][0])).not.toMatch(/dry_run=false/)
+
+    fireEvent.click(screen.getByTestId('holdings-import-apply'))
+
+    await waitFor(() => {
+      expect(screen.getByTestId('holdings-import-report')).toHaveAttribute(
+        'data-dry-run',
+        'false',
+      )
+    })
+    expect(screen.getByTestId('holdings-import-summary')).toHaveTextContent(
+      /applied/i,
+    )
+    await waitFor(() => {
+      expect(screen.getByTestId('holdings-table')).toBeInTheDocument()
+    })
+    expect(screen.getByTestId('holdings-row-201')).toBeInTheDocument()
+
+    const importCalls = fetchMock.mock.calls.filter((call) => {
+      const url = String(call[0])
+      const method = String((call[1] as RequestInit | undefined)?.method ?? 'GET')
+      return url.includes('/holdings/import') && method.toUpperCase() === 'POST'
+    })
+    expect(importCalls).toHaveLength(2)
+    expect(String(importCalls[1][0])).toMatch(/dry_run=false/)
+  })
+
+  it('confirm apply stays disabled until dry-run preview succeeds', async () => {
+    vi.stubGlobal('fetch', mockHoldingsApi({ initialHoldings: [] }))
+    renderHoldings()
+
+    await waitFor(() => {
+      expect(screen.getByTestId('holdings-import-apply')).toBeDisabled()
+    })
+
+    const file = new File(['ticker,quantity,avg_cost\nAAPL,1,100\n'], 'a.csv', {
+      type: 'text/csv',
+    })
+    fireEvent.change(screen.getByTestId('holdings-import-file'), {
+      target: { files: [file] },
+    })
+    expect(screen.getByTestId('holdings-import-apply')).toBeDisabled()
   })
 })

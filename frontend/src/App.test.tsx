@@ -86,6 +86,9 @@ function mockPortfolioApi() {
     ) {
       return Promise.resolve(jsonResponse({ results: [] }))
     }
+    if (url.includes('/alerts/rules') || url.includes('/alerts/events')) {
+      return Promise.resolve(jsonResponse([]))
+    }
     return Promise.resolve(jsonResponse({ detail: 'not mocked' }, 500))
   })
 }
@@ -160,6 +163,7 @@ describe('React Router (§17.3)', () => {
     { path: '/metrics', heading: /^metrics$/i, link: 'Metrics' },
     { path: '/journal', heading: /^journal$/i, link: 'Journal' },
     { path: '/decisions', heading: /^decisions$/i, link: 'Decisions' },
+    { path: '/alerts', heading: /^alerts$/i, link: 'Alerts' },
   ]
 
   it.each(routes)(
@@ -215,6 +219,15 @@ describe('React Router (§17.3)', () => {
       screen.getByRole('heading', { name: /^decisions$/i }),
     ).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Decisions' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    )
+
+    fireEvent.click(screen.getByRole('link', { name: 'Alerts' }))
+    expect(
+      screen.getByRole('heading', { name: /^alerts$/i }),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Alerts' })).toHaveAttribute(
       'aria-current',
       'page',
     )

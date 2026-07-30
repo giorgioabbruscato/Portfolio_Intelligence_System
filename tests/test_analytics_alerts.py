@@ -23,6 +23,7 @@ from pis.models.enums import AlertMetric, AlertOperator, AssetType
 from pis.models.holding import Holding
 from pis.models.metrics_snapshot import MetricsSnapshot
 from pis.models.portfolio import DEFAULT_PORTFOLIO_ID, Portfolio
+from pis.models.user import User
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -108,6 +109,7 @@ def test_resolve_drawdown_sector_max_cash_min() -> None:
 def alert_eval_session():
     engine = create_db_engine()
     tables = [
+        User.__table__,
         Portfolio.__table__,
         Asset.__table__,
         Holding.__table__,

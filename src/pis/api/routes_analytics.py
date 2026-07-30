@@ -11,9 +11,10 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
 from pis.agents.analytics.agent import AnalyticsAgent
-from pis.api.deps import get_db_session, require_portfolio
+from pis.api.deps import get_current_user, get_db_session, require_portfolio
 from pis.models.metrics_snapshot import MetricsSnapshot
 from pis.models.portfolio import Portfolio
+from pis.models.user import User
 
 router = APIRouter(prefix="/analytics", tags=["analytics"])
 
@@ -93,6 +94,7 @@ def get_metrics_history(
     portfolio_id: str,
     session: Annotated[Session, Depends(get_db_session)],
     agent: Annotated[AnalyticsAgent, Depends(get_analytics_agent)],
+    user: Annotated[User | None, Depends(get_current_user)],
     start: datetime | None = Query(
         default=None, description="Inclusive start of snapshot time range"
     ),
@@ -106,7 +108,7 @@ def get_metrics_history(
     equity curve, rolling series, contributions) when previously persisted.
     Response rows also include current portfolio cash / base_currency / benchmark.
     """
-    portfolio = require_portfolio(session, portfolio_id)
+    portfolio = require_portfolio(session, portfolio_id, owner=user)
     if start is not None and end is not None and start > end:
         raise HTTPException(status_code=400, detail="start must be <= end")
     snapshots = agent.list_snapshots(portfolio_id, start=start, end=end)
@@ -122,9 +124,10 @@ def get_metrics(
     portfolio_id: str,
     session: Annotated[Session, Depends(get_db_session)],
     agent: Annotated[AnalyticsAgent, Depends(get_analytics_agent)],
+    user: Annotated[User | None, Depends(get_current_user)],
     compute: bool = Query(default=False, description="Recompute and persist before return"),
 ) -> MetricsOut:
-    portfolio = require_portfolio(session, portfolio_id)
+    portfolio = require_portfolio(session, portfolio_id, owner=user)
     if compute:
         snapshot = agent.compute_and_persist(portfolio_id)
     else:

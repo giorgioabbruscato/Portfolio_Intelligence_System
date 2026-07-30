@@ -3,7 +3,7 @@
 from datetime import datetime
 from decimal import Decimal
 
-from sqlalchemy import DateTime, Numeric, String, func
+from sqlalchemy import DateTime, ForeignKey, Integer, Numeric, String, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from pis.models.base import Base
@@ -28,6 +28,13 @@ class Portfolio(Base):
     benchmark_ticker: Mapped[str | None] = mapped_column(
         String(32),
         nullable=True,
+        default=None,
+    )
+    owner_user_id: Mapped[int | None] = mapped_column(
+        Integer,
+        ForeignKey("users.id", name="fk_portfolios_owner_user_id"),
+        nullable=True,
+        index=True,
         default=None,
     )
     created_at: Mapped[datetime] = mapped_column(

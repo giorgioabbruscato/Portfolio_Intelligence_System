@@ -600,15 +600,18 @@ def compute_exposures(
     *,
     cash_balance: float = 0.0,
 ) -> dict[str, dict[str, float]]:
-    """Compute portfolio weights by ticker and by sector.
+    """Compute portfolio weights by ticker, sector, and asset type.
 
     ``holdings`` must include columns ``ticker``, ``quantity``, and optionally
-    ``sector``. ``prices`` is indexed by ticker (latest mark price).
-    Optional ``cash_balance`` (portfolio cash in base currency) is included as
-    weight under ticker ``CASH`` / sector ``Cash``.
+    ``sector`` and ``type`` (``AssetType`` value strings such as ``ETF``,
+    ``STOCK``, ``BOND``, ``CRYPTO``). ``prices`` is indexed by ticker (latest
+    mark price). Optional ``cash_balance`` (portfolio cash in base currency) is
+    included as weight under ticker ``CASH`` / sector ``Cash`` / type ``CASH``.
 
-    Returns ``{"by_asset": {...}, "by_sector": {...}}`` with weights summing to 1.0
-    when total market value (holdings + cash) is positive.
+    Returns ``{"by_asset": {...}, "by_sector": {...}, "by_type": {...}}`` with
+    each map's weights summing to 1.0 when total market value (holdings + cash)
+    is positive. Missing ``sector`` / ``type`` columns default to ``"Unknown"``
+    so legacy ETF/STOCK callers keep working.
     """
     cash = float(cash_balance)
     if cash < 0:
@@ -623,12 +626,15 @@ def compute_exposures(
             return {
                 "by_asset": {CASH_TICKER: 1.0},
                 "by_sector": {CASH_SECTOR: 1.0},
+                "by_type": {CASH_TICKER: 1.0},
             }
-        return {"by_asset": {}, "by_sector": {}}
+        return {"by_asset": {}, "by_sector": {}, "by_type": {}}
 
     frame = holdings.copy()
     if "sector" not in frame.columns:
         frame["sector"] = "Unknown"
+    if "type" not in frame.columns:
+        frame["type"] = "Unknown"
 
     frame = frame.set_index("ticker", drop=False)
     missing_prices = sorted(set(frame.index) - set(prices.index))
@@ -648,7 +654,10 @@ def compute_exposures(
     }
     by_sector_series = frame.groupby("sector", sort=True)["market_value"].sum() / total
     by_sector = {str(sector): float(weight) for sector, weight in by_sector_series.items()}
+    by_type_series = frame.groupby("type", sort=True)["market_value"].sum() / total
+    by_type = {str(asset_type): float(weight) for asset_type, weight in by_type_series.items()}
     if cash > 0:
         by_asset[CASH_TICKER] = float(cash / total)
         by_sector[CASH_SECTOR] = by_sector.get(CASH_SECTOR, 0.0) + float(cash / total)
-    return {"by_asset": by_asset, "by_sector": by_sector}
+        by_type[CASH_TICKER] = by_type.get(CASH_TICKER, 0.0) + float(cash / total)
+    return {"by_asset": by_asset, "by_sector": by_sector, "by_type": by_type}

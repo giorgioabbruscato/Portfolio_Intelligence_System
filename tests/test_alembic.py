@@ -18,6 +18,8 @@ EXPECTED_TABLES = {
     "journal_entries",
     "metrics_snapshot",
     "portfolios",
+    "users",
+    "audit_log",
     "news_items",
     "fundamentals_snapshots",
     "alert_rules",
@@ -35,6 +37,8 @@ def _drop_app_schema(engine) -> None:
         conn.execute(text("DROP TABLE IF EXISTS journal_entries CASCADE"))
         conn.execute(text("DROP TABLE IF EXISTS metrics_snapshot CASCADE"))
         conn.execute(text("DROP TABLE IF EXISTS portfolios CASCADE"))
+        conn.execute(text("DROP TABLE IF EXISTS audit_log CASCADE"))
+        conn.execute(text("DROP TABLE IF EXISTS users CASCADE"))
         conn.execute(text("DROP TABLE IF EXISTS news_items CASCADE"))
         conn.execute(text("DROP TABLE IF EXISTS fundamentals_snapshots CASCADE"))
         conn.execute(text("DROP TABLE IF EXISTS assets CASCADE"))

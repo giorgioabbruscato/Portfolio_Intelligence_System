@@ -7,6 +7,16 @@ from pis.agents.analytics.alerts import (
     compare_threshold,
     resolve_metric_observation,
 )
+from pis.agents.analytics.notifier import (
+    AlertNotifier,
+    AlertNotifierConfigError,
+    EmailAlertNotifier,
+    LoggingAlertNotifier,
+    RecordingAlertNotifier,
+    StubAlertNotifier,
+    WebhookAlertNotifier,
+    get_alert_notifier,
+)
 from pis.agents.analytics.metrics import (
     CASH_SECTOR,
     CASH_TICKER,
@@ -37,13 +47,20 @@ from pis.agents.analytics.metrics import (
 
 __all__ = [
     "AlertEvaluator",
+    "AlertNotifier",
+    "AlertNotifierConfigError",
     "AnalyticsAgent",
     "BenchmarkAbsentError",
     "CASH_SECTOR",
     "CASH_TICKER",
+    "EmailAlertNotifier",
     "EmptySeriesError",
+    "LoggingAlertNotifier",
     "MetricObservation",
     "MissingFxRateError",
+    "RecordingAlertNotifier",
+    "StubAlertNotifier",
+    "WebhookAlertNotifier",
     "compare_threshold",
     "convert_price_frame_to_base",
     "convert_prices_to_base",
@@ -65,5 +82,6 @@ __all__ = [
     "compute_sharpe",
     "compute_tracking_error",
     "compute_volatility",
+    "get_alert_notifier",
     "resolve_metric_observation",
 ]

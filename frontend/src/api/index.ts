@@ -22,7 +22,9 @@ export {
   updateHolding,
   upsertHolding,
   deleteHolding,
+  importHoldingsCsv,
 } from './holdings'
+export type { ImportHoldingsCsvOptions } from './holdings'
 
 export { listPortfolios, getPortfolio } from './portfolios'
 
@@ -39,3 +41,6 @@ export {
 } from './journal'
 
 export { listDecisions, confirmDecision, rejectDecision } from './decisions'
+
+
+export { listAlertRules, listAlertEvents } from './alerts'

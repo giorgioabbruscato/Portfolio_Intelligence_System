@@ -19,6 +19,7 @@ from pis.models.holding import Holding
 from pis.models.market_price import MarketPrice
 from pis.models.metrics_snapshot import MetricsSnapshot
 from pis.models.portfolio import Portfolio
+from pis.models.user import User
 
 
 @pytest.fixture
@@ -26,6 +27,7 @@ def scoped_client():
     settings = get_settings()
     engine = create_db_engine(settings.database_url)
     tables = [
+        User.__table__,
         Portfolio.__table__,
         Asset.__table__,
         Holding.__table__,

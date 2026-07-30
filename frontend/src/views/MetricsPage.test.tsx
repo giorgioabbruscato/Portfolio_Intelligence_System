@@ -59,6 +59,7 @@ const FIXTURE = {
   exposures_json: {
     by_asset: { AAPL: 0.6, CASH: 0.15, VWCE: 0.25 },
     by_sector: { Cash: 0.15, Global: 0.25, Tech: 0.6 },
+    by_type: { CASH: 0.15, ETF: 0.25, STOCK: 0.6 },
   },
   cash_balance: 250,
   base_currency: 'EUR',
@@ -190,6 +191,16 @@ describe('Vista Metrics (§17.4)', () => {
     expect(
       screen.getByTestId('metrics-exposure-by_sector-Global'),
     ).toHaveTextContent('0.2500')
+    expect(screen.getByTestId('metrics-exposure-by_type-STOCK')).toHaveTextContent(
+      '0.6000',
+    )
+    expect(screen.getByTestId('metrics-exposure-by_type-ETF')).toHaveTextContent(
+      '0.2500',
+    )
+    expect(screen.getByTestId('metrics-exposure-by_type-CASH')).toHaveTextContent(
+      '0.1500',
+    )
+    expect(screen.getByText('By type')).toBeInTheDocument()
   })
 
   it('shows empty state when metrics snapshot is missing', async () => {

@@ -7,8 +7,16 @@ export const emptyCopy = {
   holdings: {
     title: 'No holdings in this portfolio yet.',
     description:
-      'Use the upsert form to add a position. Catalogue write only — no trade execution.',
+      'Use the upsert form or CSV import to add a position. Catalogue write only — no trade execution.',
     loading: 'Holdings load with portfolio scope.',
+  },
+  importCsv: {
+    idleTitle: 'No CSV preview yet.',
+    idleDescription:
+      'Upload a holdings CSV and run Preview (dry-run). Apply only after you confirm — no trade execution.',
+    previewEmptyTitle: 'Dry-run found no planned upserts.',
+    previewEmptyDescription:
+      'Fix parse errors or choose another file. Dry-run never mutates holdings.',
   },
   metrics: {
     title: 'No metrics snapshot yet for this portfolio.',
@@ -52,5 +60,14 @@ export const emptyCopy = {
     timelineEmptyTitle: 'No decisions in this filter.',
     timelineEmptyDescription:
       'Adjust status or date filters, or conferma / rifiuta a proposta — holdings stay unchanged.',
+  },
+  alerts: {
+    loading: 'Loading alert rules and events…',
+    rulesEmptyTitle: 'No alert rules for this portfolio.',
+    rulesEmptyDescription:
+      'Rules are notify thresholds only — no auto-rebalance or trade.',
+    eventsEmptyTitle: 'No alert events yet.',
+    eventsEmptyDescription:
+      'Breach events appear when Analytics evaluates rules — notify only, never trade.',
   },
 } as const

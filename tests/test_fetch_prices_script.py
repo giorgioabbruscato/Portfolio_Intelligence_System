@@ -62,6 +62,7 @@ def test_scheduled_fetch_docs_and_compose_profile_present() -> None:
     assert "scripts/fetch_prices.py" in compose
 
     readme = README.read_text(encoding="utf-8")
-    assert "Scheduled price fetch" in readme
+    assert "Scheduled jobs" in readme or "Scheduled price fetch" in readme
+    assert "scripts/fetch_prices.py" in readme
     assert "crontab.example" in readme
     assert "--profile fetch" in readme

@@ -20,6 +20,7 @@ from pis.models.base import Base
 from pis.models.enums import AssetType, DecisionStatus
 from pis.models.holding import Holding
 from pis.models.portfolio import DEFAULT_PORTFOLIO_ID, Portfolio
+from pis.models.user import User
 
 
 
@@ -50,7 +51,7 @@ def test_get_decisions_ordered_list_and_status_filter() -> None:
         connect_args={"check_same_thread": False},
         poolclass=StaticPool,
     )
-    Base.metadata.create_all(engine, tables=[Portfolio.__table__])
+    Base.metadata.create_all(engine, tables=[User.__table__, Portfolio.__table__])
     factory = sessionmaker(bind=engine, autoflush=False, autocommit=False)
     session = factory()
     session.add(Portfolio(id=DEFAULT_PORTFOLIO_ID, name="Default", base_currency="USD"))
@@ -234,7 +235,7 @@ def test_advise_then_confirm_leave_holdings_count_and_quantity_unchanged() -> No
         poolclass=StaticPool,
     )
     Base.metadata.create_all(
-        engine, tables=[Portfolio.__table__, Asset.__table__, Holding.__table__]
+        engine, tables=[User.__table__, Portfolio.__table__, Asset.__table__, Holding.__table__]
     )
     factory = sessionmaker(bind=engine, autoflush=False, autocommit=False)
     session = factory()

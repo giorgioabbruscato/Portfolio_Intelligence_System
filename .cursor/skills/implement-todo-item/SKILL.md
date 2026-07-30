@@ -16,8 +16,8 @@ User asks to implement the next TODO item, a specific section (e.g. “sezione 2
 ## Steps
 
 1. Read `TODO.md` and identify the target: next unchecked item, or the section/item the user named.
-2. Read `docs/architecture.md` and, if the work touches data, `docs/schema.md`. For §24+ also read `docs/README.md` hub and any of `docs/api.md`, `docs/agents.md`, `docs/configuration.md`, `docs/contributing.md` that exist and are relevant.
-3. Follow **Schema → Code → Test → Integration** for that item only. For sections **§24+**: treat documentation as part of the same item — update the relevant docs (and `.env.example` if new knobs) before Verifica.
+2. Read `docs/architecture.md` and, if the work touches data, `docs/schema.md`. For §24+ also read `docs/README.md` hub and any of `docs/api.md`, `docs/agents.md`, `docs/configuration.md`, `docs/contributing.md`, `docs/user-guide.md` that exist and are relevant.
+3. Follow **Schema → Code → Test → Integration** for that item only. For sections **§24+**: treat documentation as part of the same item — update the relevant docs (and `.env.example` if new knobs) before Verifica. From **§27+**, also update `docs/user-guide.md` when UX/UI/user-facing API changes (create/extend the file if missing).
 4. Implement using paths and APIs named in the TODO (under `src/pis/`). Do not invent alternate layouts.
 5. Satisfy the item’s **Verifica** line with an automated test or the documented check — including any docs-alignment checks required by the item or by the §24+ intro rule.
 6. Run `.cursor/skills/verify-change/` before marking done: `bash scripts/verify_gate.sh`, and `VERIFY_INTEGRATION=1 bash scripts/verify_gate.sh` when the item needs Docker DB / integration tests.
@@ -30,7 +30,7 @@ User asks to implement the next TODO item, a specific section (e.g. “sezione 2
 - Market and Analytics must not import or call LLM/LangChain.
 - Advisor proposals only; numbers in prompts come from Analytics/DB.
 - UI work: read `DESIGN.md` first (see `.cursor/rules/frontend-design.mdc`).
-- **§24+ documentation obligation:** every checklist item must update relevant docs (`docs/architecture.md`, `docs/schema.md`, `docs/api.md`, `docs/agents.md`, `docs/configuration.md`, `README.md` / `README_SETUP.md`, `.env.example` when knobs change). Verifica must cover docs alignment.
+- **§24+ documentation obligation:** every checklist item must update relevant docs (`docs/architecture.md`, `docs/schema.md`, `docs/api.md`, `docs/agents.md`, `docs/configuration.md`, `docs/user-guide.md`, `README.md` / `README_SETUP.md`, `.env.example` when knobs change). From §27+, user-facing changes must keep `docs/user-guide.md` aligned (create/extend if missing). Verifica must cover docs alignment.
 - Do not commit unless the user explicitly requests a commit; run `.cursor/skills/secret-hygiene-check/` before any commit.
 - Prefer fakes/mocks for external I/O (`PriceFetcher`, embeddings, LLM).
 
