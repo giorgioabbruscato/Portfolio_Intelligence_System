@@ -107,6 +107,14 @@ export function PortfolioProvider({
   const refreshScope = useCallback(async () => {
     setStatus({ kind: 'loading' })
     try {
+      try {
+        const list = await listPortfolios(client)
+        if (list.length > 0) {
+          setPortfolios(list)
+        }
+      } catch {
+        // Keep last known portfolio list; holdings/metrics still refresh.
+      }
       const nextHoldings = await listHoldings(portfolioId, client)
       let nextMetrics: MetricsOut | null = null
       try {

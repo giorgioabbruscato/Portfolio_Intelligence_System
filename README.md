@@ -2,6 +2,8 @@
 
 Local MVP for portfolio analytics and human-in-the-loop advice: fetch market data, compute risk metrics in Python, synthesize recommendations with an LLM, and store decisions in vector memory.
 
+**Docs hub:** start at [`docs/README.md`](docs/README.md) for the full catalog and reading order (contributor → operator → extending code).
+
 ## Philosophy
 
 1. **Python = Math** — returns, risk, and allocations are computed in Python (Pandas/NumPy). Never via an LLM.
@@ -53,11 +55,11 @@ uvicorn pis.api.main:app --reload --host 0.0.0.0 --port 8000
 ```
 
 - Health: [http://127.0.0.1:8000/health](http://127.0.0.1:8000/health)
-- Product UI (React SPA): [http://127.0.0.1:8000/app/](http://127.0.0.1:8000/app/) after `npm run build` with `SERVE_FRONTEND=true` (or Vite on port 5173 in dev). `GET /dashboard` redirects here (Jinja MVP removed).
+- Product UI (React SPA §17): [http://127.0.0.1:8000/app/](http://127.0.0.1:8000/app/) after `npm run build` with `SERVE_FRONTEND=true` (default), or Vite on port 5173 in step 5. `GET /dashboard` redirects (`302`) to `/app/` — Jinja MVP removed (see [`docs/architecture.md`](docs/architecture.md) UI note).
 
-### 5. Start the React frontend (optional SPA)
+### 5. Start the React frontend (SPA)
 
-Node.js 20+ recommended. The SPA lives in `frontend/` and talks to the API over HTTP (separate process from uvicorn).
+Node.js 20+ recommended. The product UI is the React + TypeScript SPA in `frontend/` (Vite). In dev it talks to the API over HTTP as a separate process; in prod uvicorn can serve `frontend/dist` at `/app`.
 
 ```bash
 cd frontend
@@ -82,16 +84,16 @@ With the API running, the intended path is **fetch → metrics → advise → co
 
 | Step | Method | Path | Notes |
 |------|--------|------|-------|
-| Health | `GET` | `/health` | DB readiness |
-| List assets / holdings | `GET` | `/assets`, `/holdings` | Read-only today; write CRUD is post-MVP |
+| Health | `GET` | `/health` | DB readiness; public |
+| Portfolios / holdings | CRUD | `/portfolios`, `/assets`, `/holdings` | Explicit user writes only |
 | Fetch prices | `POST` | `/market/fetch` | Upserts asset + OHLCV |
-| Metrics | `GET` | `/analytics/metrics/{portfolio_id}` | Python-computed snapshot |
+| Metrics | `GET` | `/analytics/metrics/{portfolio_id}` | Python-computed snapshot (`?compute=true` to recompute) |
 | Advise | `POST` | `/advisor/advise` | Proposal text only; **no** holdings mutation |
-| Confirm (HITL) | `POST` | `/decisions/confirm` | Writes `journal_entries`; **no** holdings mutation |
+| Confirm / reject (HITL) | `POST` | `/decisions/confirm`, `/decisions/reject` | Journal memory only; **no** holdings mutation |
 | Journal search | `GET` | `/journal/search` | Vector similarity over past decisions |
-| UI (SPA) | `GET` | `/app/` | React SPA (prod mount); `GET /dashboard` → 302 here |
+| UI (SPA) | `GET` | `/app/` | React product UI; `GET /dashboard` → `302` `/app/` |
 
-Docker Compose details (stop, reset volume, extensions): [`README_SETUP.md`](README_SETUP.md). Full agent design: [`docs/architecture.md`](docs/architecture.md).
+Docker Compose details: [`README_SETUP.md`](README_SETUP.md). Full flow and agent boundaries: [`docs/architecture.md`](docs/architecture.md). Endpoint matrix: [`docs/api.md`](docs/api.md).
 
 ## Quick start end-to-end
 
@@ -179,14 +181,25 @@ GitHub Actions (`.github/workflows/ci.yml`) runs on every **push** and **pull_re
 
 No `OPENAI_API_KEY` is required in CI (`EMBEDDING_PROVIDER=fake`, `LLM_PROVIDER=stub`).
 
-## Docs
+## Documentazione
+
+Hub (catalog + reading order): [`docs/README.md`](docs/README.md).
 
 | Doc | Contents |
 |-----|----------|
-| [`docs/architecture.md`](docs/architecture.md) | Agents, data flow, API HITL path |
-| [`docs/schema.md`](docs/schema.md) | Database tables |
-| [`README_SETUP.md`](README_SETUP.md) | Docker Compose setup |
-| [`requirements.lock`](requirements.lock) | Pinned transitive deps (`pip install -e ".[dev]" -c requirements.lock`) |
+| [`docs/README.md`](docs/README.md) | Documentation hub — start here |
+| [`docs/architecture.md`](docs/architecture.md) | Philosophy, stack, agents, HITL data/API flow, SPA vs legacy UI |
+| [`docs/schema.md`](docs/schema.md) | Database enums, tables, FK rules |
+| [`docs/configuration.md`](docs/configuration.md) | **Where to change parameters** — env ↔ `Settings`, fetch CLI, analytics code defaults, LLM/embeddings without touching math |
+| [`docs/api.md`](docs/api.md) | HTTP method/path matrix, auth, DB/HITL effects (no trade routes) |
+| [`docs/agents.md`](docs/agents.md) | Per-agent I/O, protocols, fakes, isolation |
+| [`docs/contributing.md`](docs/contributing.md) | Schema→Code→Test→Integration, canonical commands, first-change checklist |
+| [`README_SETUP.md`](README_SETUP.md) | Docker Compose DB bootstrap |
+| [`AGENTS.md`](AGENTS.md) | Coding-agent guidance and TODO workflow |
+| [`DESIGN.md`](DESIGN.md) | UI design system for the React SPA |
 | [`TODO.md`](TODO.md) | MVP / post-MVP checklist |
+| [`requirements.lock`](requirements.lock) | Pinned transitive deps (`pip install -e ".[dev]" -c requirements.lock`) |
 | [`.env.example`](.env.example) | Env template (no real secrets) |
 | [`frontend/.env.example`](frontend/.env.example) | Vite SPA placeholders (`VITE_API_BASE_URL`, `VITE_PIS_API_KEY`) |
+
+For knobs (DB URL, API key, CORS, SPA serve, LLM/embeddings, `FETCH_*`), use [`docs/configuration.md`](docs/configuration.md) — do not hardcode secrets.

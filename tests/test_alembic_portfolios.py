@@ -13,11 +13,13 @@ from pis.models.portfolio import DEFAULT_PORTFOLIO_ID
 ROOT = Path(__file__).resolve().parents[1]
 HOLDINGS_PORTFOLIO_REVISION = "a1b2c3d4e5f6"
 PORTFOLIOS_REVISION = "b7c8d9e0f1a2"
-HEAD_REVISION = "i4j5k6l7m8n9"
+HEAD_REVISION = "j5k6l7m8n9o0"
 
 
 def _drop_app_schema(engine) -> None:
     with engine.begin() as conn:
+        conn.execute(text("DROP TABLE IF EXISTS alert_events CASCADE"))
+        conn.execute(text("DROP TABLE IF EXISTS alert_rules CASCADE"))
         conn.execute(text("DROP TABLE IF EXISTS holdings CASCADE"))
         conn.execute(text("DROP TABLE IF EXISTS market_prices CASCADE"))
         conn.execute(text("DROP TABLE IF EXISTS fx_rates CASCADE"))

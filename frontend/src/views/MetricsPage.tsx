@@ -14,6 +14,12 @@ import {
   drawdownSeriesFromHistory,
   equitySeriesFromHistory,
 } from './metricsHistory'
+import {
+  correlationMatrixFromMetrics,
+  hasMetricsDepthFields,
+  rollingSharpeFromMetrics,
+  rollingVolatilityFromMetrics,
+} from './metricsDepth'
 import '../App.css'
 import './MetricsPage.css'
 
@@ -83,8 +89,9 @@ type HistoryStatus =
   | { kind: 'error'; message: string }
 
 /**
- * Metrics route (§17.4 + §17.6): sharpe, drawdown, exposures + history charts.
- * Display-only of Analytics JSON / series. No Sharpe/drawdown recalculation in TS.
+ * Metrics route (§17.4 + §17.6 + §17.7): sharpe, drawdown, exposures, history,
+ * depth panels, plus cash / benchmark / base_currency from API (§14).
+ * Display-only of Analytics / portfolio JSON — no financial recalculation in TS.
  */
 export function MetricsPage() {
   const { portfolioId, metrics, status, portfolios } = usePortfolio()
@@ -119,6 +126,12 @@ export function MetricsPage() {
   const portfolio = portfolios.find((p) => p.id === portfolioId)
   const ready = status.kind === 'ready'
   const loading = status.kind === 'loading' || status.kind === 'idle'
+  /** Display API fields only (§14 / §17.7) — metrics echo, else portfolio entity. */
+  const displayCash = metrics?.cash_balance ?? portfolio?.cash_balance
+  const displayBase =
+    metrics?.base_currency ?? portfolio?.base_currency ?? null
+  const displayBenchmark =
+    metrics?.benchmark_ticker ?? portfolio?.benchmark_ticker ?? null
   const groups =
     metrics == null ? [] : exposureGroups(metrics.exposures_json ?? {})
 
@@ -130,25 +143,76 @@ export function MetricsPage() {
   }
   const chartsHaveData = equityPoints.length > 0 || drawdownPoints.length > 0
 
+  const rollingSharpe = rollingSharpeFromMetrics(metrics)
+  const rollingVol = rollingVolatilityFromMetrics(metrics)
+  const correlation = correlationMatrixFromMetrics(metrics)
+  const showDepth = hasMetricsDepthFields(metrics)
+  const showRolling = rollingSharpe.length > 0 || rollingVol.length > 0
+
   return (
     <>
       <SurfaceBand tone="dark" as="main" className="app-main-band">
         <div className="pis-app-shell__content">
           <h1 className="pis-app-shell__page-title">Metrics</h1>
           <p className="pis-surface-band__body pis-metrics__lede">
-            Latest Analytics snapshot — display only. Sharpe, drawdown, and
-            exposures come from Python; this view does not recompute them.
+            Latest Analytics snapshot — display only. Sharpe, drawdown, depth
+            fields, and exposures come from Python; this view does not recompute
+            them.
           </p>
           <p
             className="pis-metrics__meta"
             data-testid="metrics-portfolio-scope"
           >
             Portfolio <strong>{portfolio?.name ?? portfolioId}</strong>
-            {portfolio?.base_currency
-              ? ` · ${portfolio.base_currency}`
-              : null}
+            {displayBase ? ` · ${displayBase}` : null}
             {loading ? ' — loading…' : null}
           </p>
+
+          <section
+            className="pis-metrics__section"
+            aria-labelledby="metrics-context-heading"
+            data-testid="metrics-portfolio-context"
+          >
+            <h2
+              id="metrics-context-heading"
+              className="pis-metrics__section-title"
+            >
+              Portfolio context
+            </h2>
+            <p className="pis-surface-band__body pis-metrics__lede">
+              Cash, benchmark, and base currency from portfolio / metrics API
+              — display only after PATCH (no TS recalc).
+            </p>
+            <ul className="pis-metrics__grid">
+              <li className="pis-metrics__metric">
+                <span className="pis-metrics__metric-label">Cash</span>
+                <span
+                  className="pis-metrics__metric-value"
+                  data-testid="metrics-cash"
+                >
+                  {formatMetric(displayCash)}
+                </span>
+              </li>
+              <li className="pis-metrics__metric">
+                <span className="pis-metrics__metric-label">Benchmark</span>
+                <span
+                  className="pis-metrics__metric-value"
+                  data-testid="metrics-benchmark"
+                >
+                  {displayBenchmark ?? '—'}
+                </span>
+              </li>
+              <li className="pis-metrics__metric">
+                <span className="pis-metrics__metric-label">Base currency</span>
+                <span
+                  className="pis-metrics__metric-value"
+                  data-testid="metrics-base-currency"
+                >
+                  {displayBase ?? '—'}
+                </span>
+              </li>
+            </ul>
+          </section>
 
           <section
             className="pis-metrics__section"
@@ -201,7 +265,175 @@ export function MetricsPage() {
                       {formatMetric(metrics.drawdown)}
                     </span>
                   </li>
+                  {metrics.hhi != null ? (
+                    <li className="pis-metrics__metric">
+                      <span className="pis-metrics__metric-label">HHI</span>
+                      <span
+                        className="pis-metrics__metric-value"
+                        data-testid="metrics-hhi"
+                      >
+                        {formatMetric(metrics.hhi)}
+                      </span>
+                    </li>
+                  ) : null}
+                  {metrics.beta != null ? (
+                    <li className="pis-metrics__metric">
+                      <span className="pis-metrics__metric-label">Beta</span>
+                      <span
+                        className="pis-metrics__metric-value"
+                        data-testid="metrics-beta"
+                      >
+                        {formatMetric(metrics.beta)}
+                      </span>
+                    </li>
+                  ) : null}
                 </ul>
+              </>
+            )}
+          </section>
+
+          <section
+            className="pis-metrics__section"
+            aria-labelledby="metrics-depth-heading"
+            data-testid="metrics-depth"
+          >
+            <h2
+              id="metrics-depth-heading"
+              className="pis-metrics__section-title"
+            >
+              Risk depth
+            </h2>
+            <p className="pis-surface-band__body pis-metrics__lede">
+              Rolling, correlation, beta, and HHI from Analytics JSON — panels
+              render when the API exposes those fields; no TS recalculation.
+            </p>
+            {!showDepth ? (
+              <EmptyState
+                tone="dark"
+                title={
+                  metrics == null
+                    ? ready
+                      ? emptyCopy.metrics.title
+                      : emptyCopy.metrics.loading
+                    : emptyCopy.metrics.depthEmpty
+                }
+                description={
+                  metrics == null
+                    ? undefined
+                    : emptyCopy.metrics.depthEmptyDescription
+                }
+                data-testid="metrics-depth-empty"
+              />
+            ) : (
+              <>
+                {showRolling ? (
+                  <div
+                    className="pis-metrics__depth-block"
+                    data-testid="metrics-depth-rolling"
+                  >
+                    <h3 className="pis-metrics__depth-subtitle">Rolling</h3>
+                    <div className="pis-metrics__charts">
+                      <SeriesChart
+                        title="Rolling Sharpe"
+                        points={rollingSharpe}
+                        tone="dark"
+                        emptyLabel={emptyCopy.metrics.rollingEmpty}
+                        data-testid="metrics-chart-rolling-sharpe"
+                      />
+                      <SeriesChart
+                        title="Rolling volatility"
+                        points={rollingVol}
+                        tone="dark"
+                        emptyLabel={emptyCopy.metrics.rollingEmpty}
+                        data-testid="metrics-chart-rolling-vol"
+                      />
+                    </div>
+                  </div>
+                ) : null}
+                {correlation != null ? (
+                  <div
+                    className="pis-metrics__depth-block"
+                    data-testid="metrics-depth-correlation"
+                  >
+                    <h3 className="pis-metrics__depth-subtitle">
+                      Correlation
+                    </h3>
+                    <div className="pis-metrics__corr-wrap">
+                      <table
+                        className="pis-metrics__table pis-metrics__table--corr"
+                        data-testid="metrics-correlation-table"
+                      >
+                        <thead>
+                          <tr>
+                            <th scope="col">Ticker</th>
+                            {correlation.tickers.map((ticker) => (
+                              <th key={ticker} scope="col">
+                                {ticker}
+                              </th>
+                            ))}
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {correlation.tickers.map((rowTicker, rowIdx) => (
+                            <tr
+                              key={rowTicker}
+                              data-testid={`metrics-corr-row-${rowTicker}`}
+                            >
+                              <th scope="row">{rowTicker}</th>
+                              {correlation.tickers.map((colTicker, colIdx) => (
+                                <td
+                                  key={colTicker}
+                                  data-testid={`metrics-corr-${rowTicker}-${colTicker}`}
+                                >
+                                  {formatMetric(
+                                    correlation.matrix[rowIdx]?.[colIdx],
+                                  )}
+                                </td>
+                              ))}
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                ) : null}
+                {(metrics != null &&
+                  (metrics.hhi != null || metrics.beta != null)) && (
+                  <div
+                    className="pis-metrics__depth-block"
+                    data-testid="metrics-depth-scalars"
+                  >
+                    <h3 className="pis-metrics__depth-subtitle">
+                      Concentration &amp; beta
+                    </h3>
+                    <ul className="pis-metrics__grid">
+                      {metrics.hhi != null ? (
+                        <li className="pis-metrics__metric">
+                          <span className="pis-metrics__metric-label">HHI</span>
+                          <span
+                            className="pis-metrics__metric-value"
+                            data-testid="metrics-depth-hhi"
+                          >
+                            {formatMetric(metrics.hhi)}
+                          </span>
+                        </li>
+                      ) : null}
+                      {metrics.beta != null ? (
+                        <li className="pis-metrics__metric">
+                          <span className="pis-metrics__metric-label">
+                            Beta
+                          </span>
+                          <span
+                            className="pis-metrics__metric-value"
+                            data-testid="metrics-depth-beta"
+                          >
+                            {formatMetric(metrics.beta)}
+                          </span>
+                        </li>
+                      ) : null}
+                    </ul>
+                  </div>
+                )}
               </>
             )}
           </section>

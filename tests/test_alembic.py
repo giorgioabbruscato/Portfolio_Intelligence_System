@@ -20,11 +20,15 @@ EXPECTED_TABLES = {
     "portfolios",
     "news_items",
     "fundamentals_snapshots",
+    "alert_rules",
+    "alert_events",
 }
 
 
 def _drop_app_schema(engine) -> None:
     with engine.begin() as conn:
+        conn.execute(text("DROP TABLE IF EXISTS alert_events CASCADE"))
+        conn.execute(text("DROP TABLE IF EXISTS alert_rules CASCADE"))
         conn.execute(text("DROP TABLE IF EXISTS holdings CASCADE"))
         conn.execute(text("DROP TABLE IF EXISTS market_prices CASCADE"))
         conn.execute(text("DROP TABLE IF EXISTS fx_rates CASCADE"))

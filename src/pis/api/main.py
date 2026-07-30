@@ -20,6 +20,7 @@ from pis.api.routes_analytics import router as analytics_router
 from pis.api.routes_advisor import router as advisor_router
 from pis.api.routes_journal import router as journal_router
 from pis.api.routes_decisions import router as decisions_router
+from pis.api.routes_alerts import router as alerts_router
 from pis.api.routes_dashboard import router as dashboard_router
 from pis.api.spa import mount_frontend_spa, resolve_frontend_dist
 
@@ -87,6 +88,7 @@ def create_app(
     app.include_router(advisor_router)
     app.include_router(journal_router)
     app.include_router(decisions_router)
+    app.include_router(alerts_router)
     app.include_router(dashboard_router)
 
     # Mount SPA last so /health and API routers keep priority for their paths.

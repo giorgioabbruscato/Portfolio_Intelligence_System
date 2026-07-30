@@ -1,0 +1,72 @@
+# Contributing
+
+How to change this codebase safely. Proposals only — **no automatic trade execution**.
+
+For coding-agent workflow detail (TODO loop, isolation, secret hygiene), see [`AGENTS.md`](../AGENTS.md). Skills live under [`.cursor/skills/`](../.cursor/skills/).
+
+## Philosophy (do not break)
+
+- **Python = Math** — Analytics/Market compute numbers; never delegate Sharpe/drawdown/exposures to an LLM.
+- **LLM = Insight** — Advisor synthesizes proposals from Python-computed metrics + journal context.
+- **Human-in-the-Loop** — no `execute_trade` / order path; advise and confirm/reject do not mutate holding quantities.
+- **Memory First** — journal embeddings store decisions; they do not recalculate portfolio math.
+
+## Order of work: Schema → Code → Test → Integration
+
+Every feature or schema change follows this order (also stated in [`TODO.md`](../TODO.md) and [`AGENTS.md`](../AGENTS.md)):
+
+1. **Schema** — update [`docs/schema.md`](schema.md) and models / Alembic migrations under `src/pis/models/` / `alembic/` when persistence changes.
+2. **Code** — implement under `src/pis/` (agents, API, config) using paths and APIs named in the TODO or existing modules. Do not invent alternate layouts.
+3. **Test** — unit tests with fakes/mocks for external I/O (`PriceFetcher`, embeddings, LLM). Prefer `tests/` fixtures over live network.
+4. **Integration** — `@pytest.mark.integration` against Docker DB when the change needs Postgres / Timescale / PGVector.
+
+Do not mark a [`TODO.md`](../TODO.md) checkbox done until its **Verifica** line passes and the verify gate is green (see below).
+
+## Canonical commands
+
+Copy-paste from the repo root:
+
+```bash
+pip install -e ".[dev]"
+docker compose up -d
+pytest -q
+pytest -m integration
+bash scripts/verify_gate.sh
+VERIFY_INTEGRATION=1 bash scripts/verify_gate.sh
+```
+
+| Command | Purpose |
+|---------|---------|
+| `pip install -e ".[dev]"` | Editable install + dev tools (prefer `-c requirements.lock` for pinned installs; see root README) |
+| `docker compose up -d` | Start TimescaleDB + PGVector (details: [`README_SETUP.md`](../README_SETUP.md)) |
+| `pytest -q` | Unit tests (integration marker excluded by default) |
+| `pytest -m integration` | DB-backed tests; requires healthy Compose |
+| `bash scripts/verify_gate.sh` | Unit gate used before marking TODO items done |
+| `VERIFY_INTEGRATION=1 bash scripts/verify_gate.sh` | Unit + integration gate |
+
+Env template: [`.env.example`](../.env.example). Never commit `.env` or real secrets ([`docs/configuration.md`](configuration.md)).
+
+## First-change checklist
+
+Before your first substantive edit:
+
+1. Read [`docs/architecture.md`](architecture.md) — philosophy, package map, HITL data flow, agent Must/Must-not.
+2. Read [`docs/schema.md`](schema.md) — tables/enums before touching models or migrations.
+3. Skim [`docs/api.md`](api.md) if you change HTTP routes; [`docs/agents.md`](agents.md) if you change Market / Analytics / Advisor / Journal; [`docs/configuration.md`](configuration.md) if you add or rename knobs.
+4. For UI work, read [`DESIGN.md`](../DESIGN.md) first.
+5. Follow **Schema → Code → Test → Integration** above.
+6. Run the relevant tests, then `bash scripts/verify_gate.sh` (add `VERIFY_INTEGRATION=1` when the Verifica needs Docker DB).
+7. **§24+ documentation obligation:** from section 24 onward in [`TODO.md`](../TODO.md), every checklist item must update the relevant docs (`docs/architecture.md`, `docs/schema.md`, `docs/api.md`, `docs/agents.md`, `docs/configuration.md`, this file when contributor workflow changes, root [`README.md`](../README.md) / [`README_SETUP.md`](../README_SETUP.md), and [`.env.example`](../.env.example) when new knobs appear). Do **not** mark `- [x]` if behavior / API / schema / config changed without matching docs. Hub: [`docs/README.md`](README.md).
+
+## AGENTS.md and skills
+
+| Resource | Role |
+|----------|------|
+| [`AGENTS.md`](../AGENTS.md) | Agent-facing rules, canonical commands, TODO protocol, frontend pointer |
+| [`.cursor/skills/implement-todo-item/`](../.cursor/skills/implement-todo-item/SKILL.md) | Implement one TODO item with Schema→Code→Test→Integration |
+| [`.cursor/skills/verify-change/`](../.cursor/skills/verify-change/SKILL.md) | Fail-closed gate before marking `- [x]` |
+| [`.cursor/skills/loop-todo/`](../.cursor/skills/loop-todo/SKILL.md) | Autonomous `/loop` protocol (local) |
+| [`.cursor/skills/agent-isolation-check/`](../.cursor/skills/agent-isolation-check/SKILL.md) | Market/Analytics must not import LLM SDKs |
+| [`.cursor/skills/secret-hygiene-check/`](../.cursor/skills/secret-hygiene-check/SKILL.md) | Before commit/PR only |
+
+Do not commit unless a human explicitly asks. Prefer fakes for price fetch, embeddings, and LLM in tests.

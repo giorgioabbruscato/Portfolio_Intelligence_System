@@ -51,6 +51,13 @@ function mockEmptyPortfolioApi() {
     if (url.includes('/journal/search')) {
       return Promise.resolve(jsonResponse({ results: [], count: 0 }))
     }
+    if (
+      url.includes('/decisions') &&
+      !url.includes('/decisions/confirm') &&
+      !url.includes('/decisions/reject')
+    ) {
+      return Promise.resolve(jsonResponse({ results: [] }))
+    }
     return Promise.resolve(jsonResponse({ detail: 'not mocked' }, 500))
   })
 }
@@ -160,6 +167,12 @@ describe('Empty states (§17.4 DESIGN.md)', () => {
     )
     expect(screen.getByTestId('decisions-status-idle')).toHaveClass(
       'pis-empty-state',
+    )
+    await waitFor(() => {
+      expect(screen.getByTestId('decisions-timeline-empty')).toBeInTheDocument()
+    })
+    expect(screen.getByTestId('decisions-timeline-empty')).toHaveTextContent(
+      emptyCopy.decisions.timelineEmptyTitle,
     )
     assertNoOrderExecutionUi()
   })

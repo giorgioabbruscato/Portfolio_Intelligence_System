@@ -18,3 +18,22 @@ class DecisionStatus(StrEnum):
     ACCEPTED = "accepted"
     REJECTED = "rejected"
     OUTCOME_RECORDED = "outcome_recorded"
+
+
+class AlertMetric(StrEnum):
+    """Portfolio metrics that alert rules may watch (notify only; never trade)."""
+
+    DRAWDOWN = "drawdown"
+    SECTOR_WEIGHT_MAX = "sector_weight_max"
+    CASH_MIN = "cash_min"
+    SHARPE = "sharpe"
+
+
+class AlertOperator(StrEnum):
+    """Comparison operators for alert thresholds."""
+
+    LT = "lt"
+    LTE = "lte"
+    GT = "gt"
+    GTE = "gte"
+    EQ = "eq"

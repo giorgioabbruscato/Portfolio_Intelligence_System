@@ -145,6 +145,15 @@ function mockHitlApi() {
         )
       }
 
+      if (
+        method === 'GET' &&
+        url.includes('/decisions') &&
+        !url.includes('/decisions/confirm') &&
+        !url.includes('/decisions/reject')
+      ) {
+        return Promise.resolve(jsonResponse({ results: [] }))
+      }
+
       return Promise.resolve(jsonResponse({ detail: 'not mocked' }, 500))
     },
   )

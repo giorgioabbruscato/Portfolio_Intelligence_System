@@ -23,6 +23,11 @@ export const emptyCopy = {
     chartsEmpty: 'No metrics history series for this portfolio yet.',
     chartsEmptyDescription:
       'Charts plot equity and drawdown series from Analytics — display only.',
+    depthEmpty: 'No rolling, correlation, beta, or HHI fields in this snapshot.',
+    depthEmptyDescription:
+      'Depth panels appear when Analytics exposes those fields — display only.',
+    rollingEmpty: 'No rolling series in extended_json.',
+    correlationEmpty: 'No correlation_matrix in extended_json.',
   },
   advise: {
     title: 'No proposal yet.',
@@ -43,5 +48,9 @@ export const emptyCopy = {
     statusIdleTitle: 'No HITL action yet.',
     statusIdleDescription:
       'Conferma or rifiuta records a journal entry — holdings stay unchanged.',
+    timelineLoading: 'Loading decision timeline…',
+    timelineEmptyTitle: 'No decisions in this filter.',
+    timelineEmptyDescription:
+      'Adjust status or date filters, or conferma / rifiuta a proposta — holdings stay unchanged.',
   },
 } as const

@@ -20,8 +20,9 @@ function formatMetric(value: number | string | null | undefined): string {
 }
 
 /**
- * Overview route (§17.4): holdings summary + latest metrics + Advise CTA
- * lives in shared AppLayout nav (DESIGN.md app-shell HITL — proposal only).
+ * Overview route (§17.4 + §17.7): holdings summary + latest metrics + cash /
+ * benchmark / base_currency from API (§14). Advise CTA lives in AppLayout nav
+ * (DESIGN.md app-shell HITL — proposal only).
  */
 export function OverviewPage() {
   const { portfolioId, holdings, metrics, status, portfolios } = usePortfolio()
@@ -31,6 +32,12 @@ export function OverviewPage() {
   const portfolio = portfolios.find((p) => p.id === portfolioId)
   const ready = status.kind === 'ready'
   const loading = status.kind === 'loading' || status.kind === 'idle'
+  /** Display API fields only (§14 / §17.7) — metrics echo, else portfolio entity. */
+  const displayCash = metrics?.cash_balance ?? portfolio?.cash_balance
+  const displayBase =
+    metrics?.base_currency ?? portfolio?.base_currency ?? null
+  const displayBenchmark =
+    metrics?.benchmark_ticker ?? portfolio?.benchmark_ticker ?? null
 
   return (
     <>
@@ -46,12 +53,52 @@ export function OverviewPage() {
             data-testid="overview-portfolio-scope"
           >
             Portfolio <strong>{portfolio?.name ?? portfolioId}</strong>
-            {portfolio?.base_currency
-              ? ` · ${portfolio.base_currency}`
-              : null}
+            {displayBase ? ` · ${displayBase}` : null}
             {ready ? ` — ${holdings.length} holdings` : null}
             {loading ? ' — loading…' : null}
           </p>
+
+          <section
+            className="pis-overview__section"
+            aria-labelledby="overview-context-heading"
+            data-testid="overview-portfolio-context"
+          >
+            <h2
+              id="overview-context-heading"
+              className="pis-overview__section-title"
+            >
+              Portfolio context
+            </h2>
+            <ul className="pis-overview__metrics">
+              <li className="pis-overview__metric">
+                <span className="pis-overview__metric-label">Cash</span>
+                <span
+                  className="pis-overview__metric-value"
+                  data-testid="overview-metric-cash"
+                >
+                  {formatMetric(displayCash)}
+                </span>
+              </li>
+              <li className="pis-overview__metric">
+                <span className="pis-overview__metric-label">Benchmark</span>
+                <span
+                  className="pis-overview__metric-value"
+                  data-testid="overview-metric-benchmark"
+                >
+                  {displayBenchmark ?? '—'}
+                </span>
+              </li>
+              <li className="pis-overview__metric">
+                <span className="pis-overview__metric-label">Base currency</span>
+                <span
+                  className="pis-overview__metric-value"
+                  data-testid="overview-metric-base-currency"
+                >
+                  {displayBase ?? '—'}
+                </span>
+              </li>
+            </ul>
+          </section>
 
           <section
             className="pis-overview__section"
@@ -99,28 +146,6 @@ export function OverviewPage() {
                       data-testid="overview-metric-drawdown"
                     >
                       {formatMetric(metrics.drawdown)}
-                    </span>
-                  </li>
-                  <li className="pis-overview__metric">
-                    <span className="pis-overview__metric-label">Cash</span>
-                    <span
-                      className="pis-overview__metric-value"
-                      data-testid="overview-metric-cash"
-                    >
-                      {formatMetric(
-                        metrics.cash_balance ?? portfolio?.cash_balance,
-                      )}
-                    </span>
-                  </li>
-                  <li className="pis-overview__metric">
-                    <span className="pis-overview__metric-label">Benchmark</span>
-                    <span
-                      className="pis-overview__metric-value"
-                      data-testid="overview-metric-benchmark"
-                    >
-                      {metrics.benchmark_ticker ??
-                        portfolio?.benchmark_ticker ??
-                        '—'}
                     </span>
                   </li>
                 </ul>

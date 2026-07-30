@@ -1,6 +1,12 @@
 """Analytics agent package — pure financial calculations (no LLM)."""
 
 from pis.agents.analytics.agent import AnalyticsAgent
+from pis.agents.analytics.alerts import (
+    AlertEvaluator,
+    MetricObservation,
+    compare_threshold,
+    resolve_metric_observation,
+)
 from pis.agents.analytics.metrics import (
     CASH_SECTOR,
     CASH_TICKER,
@@ -30,12 +36,15 @@ from pis.agents.analytics.metrics import (
 )
 
 __all__ = [
+    "AlertEvaluator",
     "AnalyticsAgent",
     "BenchmarkAbsentError",
     "CASH_SECTOR",
     "CASH_TICKER",
     "EmptySeriesError",
+    "MetricObservation",
     "MissingFxRateError",
+    "compare_threshold",
     "convert_price_frame_to_base",
     "convert_prices_to_base",
     "resolve_fx_rate",
@@ -56,4 +65,5 @@ __all__ = [
     "compute_sharpe",
     "compute_tracking_error",
     "compute_volatility",
+    "resolve_metric_observation",
 ]

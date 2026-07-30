@@ -328,7 +328,7 @@ Obiettivo: cash sul portfolio, FX verso `base_currency`, benchmark configurabile
   - Verifica: TestClient patch → get metrics riflette benchmark/cash
 - [x] Documentare in `docs/schema.md` cash + FX + benchmark
   - Verifica: nota schema allineata ai modelli
-- [ ] UI display cash / benchmark / base_currency: vedi §17.7 (React SPA)
+- [x] UI display cash / benchmark / base_currency: vedi §17.7 (React SPA)
   - Verifica: overview/metrics SPA mostrano campi da API portfolio/metrics
 
 ---
@@ -347,7 +347,7 @@ Obiettivo: ciclo advise → accept/reject → outcome senza mutare holdings. Nes
   - Verifica: accept → outcome patch → status finale; holdings invariati
 - [x] Endpoint `GET /decisions` o `/journal/timeline` (filtro portfolio, status, range date)
   - Verifica: TestClient lista ordinata; filtri status funzionano
-- [ ] UI Accept / Reject / outcome / timeline: vedi §17.5 / §17.7 (React SPA)
+- [x] UI Accept / Reject / outcome / timeline: vedi §17.5 / §17.7 (React SPA)
   - Verifica: azioni SPA presenti; reject/confirm non altera holdings (test FE mock API o e2e)
 - [x] Regressione: nessuna route di esecuzione ordini
   - Verifica: grep routes: nessuna `trade` / `order` / `execute_trade`
@@ -442,17 +442,17 @@ Prerequisiti API: holdings/metrics/advise/journal/confirm già in MVP; portfolio
 
 - [x] Portfolio entity switcher reale dopo CRUD §12 (lista da `GET /portfolios`)
   - Verifica: switcher elenca portfolio API; scope holdings/metrics per id selezionato
-- [ ] Panels metrics depth (rolling, correlazione, beta, HHI) dopo §13 — display only
+- [x] Panels metrics depth (rolling, correlazione, beta, HHI) dopo §13 — display only
   - Verifica: sezioni/panel presenti quando JSON API espone i campi; numeri da API
-- [ ] Display cash / benchmark / base_currency dopo §14
+- [x] Display cash / benchmark / base_currency dopo §14
   - Verifica: patch portfolio riflettuto in UI metrics/overview
-- [ ] Decision timeline Accept/Reject/Outcome dopo §15
+- [x] Decision timeline Accept/Reject/Outcome dopo §15
   - Verifica: timeline filtrabile; azioni HITL non mutano holdings
 - [ ] Alerts list read-only (rules/events) dopo §25 — notify, don’t trade
   - Verifica: lista eventi/regole; nessuna CTA auto-rebalance/trade
 - [ ] Import CSV: upload + preview dry-run + conferma apply esplicita dopo §26
   - Verifica: dry-run non applica; apply solo su confirm utente
-- [ ] DoD FE: `npm run build` + `npm test` verdi; `docs/architecture.md` aggiornato (UI = React SPA `frontend/`, non Jinja); README quick start FE; Jinja rimossa o redirect-only; regressione no-trade (grep FE + API)
+- [x] DoD FE: `npm run build` + `npm test` verdi; `docs/architecture.md` aggiornato (UI = React SPA `frontend/`, non Jinja); README quick start FE; Jinja rimossa o redirect-only; regressione no-trade (grep FE + API)
   - Verifica: checklist sopra soddisfatta; nessun path trade automatico in docs/UI
 
 ---
@@ -462,23 +462,23 @@ Prerequisiti API: holdings/metrics/advise/journal/confirm già in MVP; portfolio
 Obiettivo: documentazione chiara e navigabile — struttura del repo, cosa fa il sistema, filosofia/approccio, flusso HITL, schema/API/agent, e **dove modificare ogni parametro configurabile**. Nessun path di trade automatico.  
 Questa sezione fonda l’**obbligo documentazione §24+**: dopo il DoD qui sotto, ogni task delle sezioni successive deve aggiornare i docs rilevanti (vedi intro `TODO.md`).
 
-- [ ] Creare `docs/README.md` come hub: elenco file con 1 frase ciascuno + ordine di lettura (nuovo contributor → operatore → estensione codice)
+- [x] Creare `docs/README.md` come hub: elenco file con 1 frase ciascuno + ordine di lettura (nuovo contributor → operatore → estensione codice)
   - Verifica: hub linka tutti i file in `docs/` + `README.md` / `README_SETUP.md` / `DESIGN.md` / `AGENTS.md`; nessun orphan
-- [ ] Espandere `docs/architecture.md`: filosofia (4 punti), stack, package layout `src/pis/` (mappa cartelle → responsabilità), data flow Market→Analytics→Advisor→HITL→Journal, tabella agent Must/Must-not, API flow aggiornato (portfolios, metrics history, decisions accept/reject/outcome, FX/benchmark), nota UI (Jinja legacy vs React §17)
+- [x] Espandere `docs/architecture.md`: filosofia (4 punti), stack, package layout `src/pis/` (mappa cartelle → responsabilità), data flow Market→Analytics→Advisor→HITL→Journal, tabella agent Must/Must-not, API flow aggiornato (portfolios, metrics history, decisions accept/reject/outcome, FX/benchmark), nota UI (Jinja legacy vs React §17)
   - Verifica: sezioni presenti; grep `docs/` senza `execute_trade` / auto-trade come feature; flussi §12–15 descritti
-- [ ] Allineare `docs/schema.md` ai modelli in `src/pis/models/` + ultime migrazioni Alembic (tabelle, enum, FK, campi metrics estesi)
+- [x] Allineare `docs/schema.md` ai modelli in `src/pis/models/` + ultime migrazioni Alembic (tabelle, enum, FK, campi metrics estesi)
   - Verifica: ogni tabella modello ha sezione; colonne chiave (cash, FX, benchmark, decision status, extended metrics) documentate
-- [ ] Creare `docs/configuration.md` (single source of truth dei knobs): env / `.env.example` ↔ `Settings` in `src/pis/config.py`; dove si caricano (`get_settings()`, deps API); parametri analytics non in env (`DEFAULT_ROLLING_WINDOW`, `periods_per_year`, `risk_free_rate` + path in `metrics.py` / `AnalyticsAgent`); fetch CLI/compose `FETCH_*`; come cambiare LLM/embeddings (`stub`/`fake` vs `openai`) senza toccare la math
+- [x] Creare `docs/configuration.md` (single source of truth dei knobs): env / `.env.example` ↔ `Settings` in `src/pis/config.py`; dove si caricano (`get_settings()`, deps API); parametri analytics non in env (`DEFAULT_ROLLING_WINDOW`, `periods_per_year`, `risk_free_rate` + path in `metrics.py` / `AnalyticsAgent`); fetch CLI/compose `FETCH_*`; come cambiare LLM/embeddings (`stub`/`fake` vs `openai`) senza toccare la math
   - Verifica: tabella env completa vs `.env.example`; sezione “parametri codice” con path file; nota “mai hardcodare secret”
-- [ ] Creare `docs/agents.md`: per Market / Analytics / Advisor / Journal — input/output, protocolli (`PriceFetcher`, `FxFetcher`, `EmbeddingProvider`), dove iniettare fake nei test, isolation no-LLM, HITL
+- [x] Creare `docs/agents.md`: per Market / Analytics / Advisor / Journal — input/output, protocolli (`PriceFetcher`, `FxFetcher`, `EmbeddingProvider`), dove iniettare fake nei test, isolation no-LLM, HITL
   - Verifica: 4 sezioni agent; protocolli e path citati; nota HITL Advisor/Journal senza mutate holdings
-- [ ] Creare `docs/api.md`: method/path, auth (`X-API-Key` quando `PIS_API_KEY` set), effetto su DB (advise/confirm/reject non mutano holdings). Allineato a `src/pis/api/routes_*.py`
+- [x] Creare `docs/api.md`: method/path, auth (`X-API-Key` quando `PIS_API_KEY` set), effetto su DB (advise/confirm/reject non mutano holdings). Allineato a `src/pis/api/routes_*.py`
   - Verifica: ogni router pubblico ha riga; `/health` pubblico; nessuna route trade/order
-- [ ] Aggiornare `README.md`: link hub `docs/README.md`, sezione Documentazione con mappa breve, rimando a `docs/configuration.md` per parametri; quick start coerente con architecture (nota SPA §17 se Jinja ancora legacy)
+- [x] Aggiornare `README.md`: link hub `docs/README.md`, sezione Documentazione con mappa breve, rimando a `docs/configuration.md` per parametri; quick start coerente con architecture (nota SPA §17 se Jinja ancora legacy)
   - Verifica: da solo README si arriva a architettura, schema, config, API; quick start non contraddice `docs/architecture.md`
-- [ ] Creare `docs/contributing.md`: Schema→Code→Test→Integration, comandi canonici (`pip install -e ".[dev]"`, `docker compose up -d`, `pytest`, `verify_gate.sh`), checklist “prima modifica” (leggere architecture/schema; da §24+ aggiornare docs), rimando `AGENTS.md` / skills
+- [x] Creare `docs/contributing.md`: Schema→Code→Test→Integration, comandi canonici (`pip install -e ".[dev]"`, `docker compose up -d`, `pytest`, `verify_gate.sh`), checklist “prima modifica” (leggere architecture/schema; da §24+ aggiornare docs), rimando `AGENTS.md` / skills
   - Verifica: checklist presente con link ai file; comandi copy-paste; obbligo docs §24+ citato
-- [ ] DoD §24: hub + architecture + schema + configuration + agents + api + contributing + README aggiornato; un nuovo developer senza codice capisce cosa fa, come è strutturato, l’approccio, dove cambiare parametri
+- [x] DoD §24: hub + architecture + schema + configuration + agents + api + contributing + README aggiornato; un nuovo developer senza codice capisce cosa fa, come è strutturato, l’approccio, dove cambiare parametri
   - Verifica: item 1–8 sopra `- [x]`; `docs/` senza trade automatico come feature
 
 ---
@@ -488,11 +488,11 @@ Questa sezione fonda l’**obbligo documentazione §24+**: dopo il DoD qui sotto
 Obiettivo: soglie e job periodici che notificano; mai eseguire ordini.  
 **Docs obbligatori:** ogni task aggiorna `docs/schema.md` / `docs/api.md` / `docs/architecture.md` / `docs/configuration.md` / `README.md` dove pertinente (e `.env.example` se nuovi knobs).
 
-- [ ] Modello `AlertRule` + `AlertEvent` (portfolio_id, metrica, operatore, soglia, active) + aggiornare `docs/schema.md`
+- [x] Modello `AlertRule` + `AlertEvent` (portfolio_id, metrica, operatore, soglia, active) + aggiornare `docs/schema.md`
   - Verifica: CRUD round-trip regole; insert event; schema doc descrive tabelle/colonne
-- [ ] Valutatore pure-Python in Analytics o servizio dedicato: drawdown, peso settore max, cash min + nota in `docs/agents.md` / architecture
+- [x] Valutatore pure-Python in Analytics o servizio dedicato: drawdown, peso settore max, cash min + nota in `docs/agents.md` / architecture
   - Verifica: snapshot sotto/sopra soglia → event creato / non creato come atteso; docs descrivono regole valute (notify, don’t trade)
-- [ ] API: `GET/POST /alerts/rules`, `GET /alerts/events` (portfolio-scoped) + aggiornare `docs/api.md`
+- [x] API: `GET/POST /alerts/rules`, `GET /alerts/events` (portfolio-scoped) + aggiornare `docs/api.md`
   - Verifica: TestClient create rule → evaluate → event listabile; catalogo API allineato
 - [ ] Job/script schedulato: `compute_and_persist` + evaluate alerts (`scripts/` o compose profile) + documentare in `README.md` / `docs/configuration.md`
   - Verifica: dry-run/test exit 0; docs con comandi; nessun side-effect su holdings

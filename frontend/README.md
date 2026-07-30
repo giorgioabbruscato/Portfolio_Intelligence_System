@@ -1,6 +1,6 @@
 # PIS frontend (Vite + React + TypeScript)
 
-Scaffold for the Portfolio Intelligence System SPA. Product views and API client land in later §17 TODO items.
+React SPA for the Portfolio Intelligence System. Display-only numbers from Analytics API; HITL advise/confirm/reject — **no trade/order execution UI**. Design tokens follow root [`DESIGN.md`](../DESIGN.md).
 
 ## Scripts
 
@@ -9,10 +9,10 @@ Scaffold for the Portfolio Intelligence System SPA. Product views and API client
 | `npm run dev` | Vite dev server |
 | `npm run build` | Typecheck + production build |
 | `npm run preview` | Preview production build |
-| `npm test` | Vitest smoke tests |
+| `npm test` | Vitest (unit + no-trade regression) |
 | `npm run lint` | ESLint |
 
-## Setup
+## Quick start
 
 Run the FastAPI backend separately (from repo root):
 
@@ -26,8 +26,12 @@ Then:
 cd frontend
 cp .env.example .env   # optional
 npm install
-npm run dev
+npm run dev            # http://127.0.0.1:5173
+npm test               # must stay green
+npm run build          # production bundle → dist/ (served at /app when SERVE_FRONTEND=true)
 ```
+
+Root [`README.md`](../README.md) Quick start §5 covers the same flow. `GET /dashboard` redirects to `/app/` (Jinja MVP removed).
 
 ## Env (no secrets in repo)
 

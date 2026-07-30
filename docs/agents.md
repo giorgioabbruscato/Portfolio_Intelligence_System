@@ -1,0 +1,181 @@
+# Agents
+
+Per-agent contracts for Portfolio Intelligence System: inputs/outputs, injectable protocols, where to put fakes in tests, Market/Analytics LLM isolation, and Human-in-the-Loop (HITL) boundaries.
+
+Cross-cutting rules (also in [`architecture.md`](architecture.md)):
+
+- **Python = Math** — numbers live in Analytics (and DB snapshots), never in the LLM.
+- **LLM = Insight** — Advisor synthesizes text from injected metrics + journal context.
+- **HITL** — Advisor and Journal propose / remember only; they **must not mutate holdings**. Holdings change only via explicit portfolio CRUD (or future import/broker-confirm paths).
+- **Market / Analytics** — **no LLM**: must not import or call LangChain / OpenAI / other LLM SDKs (`tests/test_agent_isolation_market_analytics.py`, `verify_gate.sh` isolation).
+
+Package roots: `src/pis/agents/{market,analytics,advisor,journal}/`.
+
+---
+
+## Market
+
+**Path:** [`src/pis/agents/market/`](../src/pis/agents/market/) — `MarketAgent` in [`agent.py`](../src/pis/agents/market/agent.py).
+
+### Role
+
+Fetch external market data and persist it. No proposals, no embeddings, **no LLM**.
+
+### Input / output
+
+| Operation | Input | Output / DB effect |
+|-----------|--------|-------------------|
+| `upsert_asset` | ticker, `AssetType`, optional currency/sector | `assets` row (unique ticker) |
+| `fetch_and_store` | ticker, period (+ asset metadata) | upserts asset + OHLCV in `market_prices` |
+| `fetch_benchmark_for_portfolio` | `portfolio_id`, period | OHLCV for `portfolios.benchmark_ticker` |
+| `fetch_and_store_fx` | from/to currency, period | upserts `fx_rates` |
+| `fetch_and_store_news` / `_for_portfolio` | ticker or portfolio_id, limit | upserts `news_items` |
+| `fetch_and_store_fundamentals` | ticker | upserts `fundamentals_snapshots`; may refresh `assets.sector` |
+
+Constructor injects optional fetchers; missing fetcher → `RuntimeError` on the corresponding fetch method.
+
+### Protocols
+
+| Protocol | Path | Method | Concrete / fake |
+|----------|------|--------|-----------------|
+| `PriceFetcher` | [`fetcher.py`](../src/pis/agents/market/fetcher.py) | `fetch_ohlcv(ticker, period) → list[OhlcvBar]` | `YFinancePriceFetcher`; tests: `FakePriceFetcher` in `tests/test_price_fetcher.py` |
+| `FxFetcher` | [`fx_fetcher.py`](../src/pis/agents/market/fx_fetcher.py) | `fetch_fx_rates(from, to, period) → list[FxRateBar]` | `YFinanceFxFetcher`; tests: `_FakeFxFetcher` in `tests/test_market_fx.py` |
+| `NewsFetcher` | [`news_fetcher.py`](../src/pis/agents/market/news_fetcher.py) | `fetch_headlines(ticker, limit)` | `FakeNewsFetcher` (same module) |
+| `FundamentalsFetcher` | [`fundamentals_fetcher.py`](../src/pis/agents/market/fundamentals_fetcher.py) | `fetch_fundamentals(ticker)` | `FakeFundamentalsFetcher` (same module) |
+
+Inject fakes via `MarketAgent(session, price_fetcher=..., fx_fetcher=..., news_fetcher=..., fundamentals_fetcher=...)`. API wiring: `get_market_agent` in [`routes_market.py`](../src/pis/api/routes_market.py) (override in TestClient).
+
+### Isolation
+
+Must not import LangChain / LLM SDKs. Enforced by `tests/test_market_agent_no_llm.py` and `tests/test_agent_isolation_market_analytics.py`.
+
+### HITL
+
+Market does not execute trades or change holding quantities. It only writes market/reference tables.
+
+---
+
+## Analytics
+
+**Path:** [`src/pis/agents/analytics/`](../src/pis/agents/analytics/) — pure functions in [`metrics.py`](../src/pis/agents/analytics/metrics.py); orchestration in [`agent.py`](../src/pis/agents/analytics/agent.py); alert evaluation in [`alerts.py`](../src/pis/agents/analytics/alerts.py) (`AlertEvaluator`).
+
+### Role
+
+Compute portfolio risk/return metrics in Python (Pandas/NumPy) and persist `metrics_snapshot`. Evaluate notify-only alert rules (`AlertEvaluator`) against snapshots. **No LLM.**
+
+### Input / output
+
+| Operation | Input | Output / DB effect |
+|-----------|--------|-------------------|
+| `compute_and_persist` | `portfolio_id`, optional `rolling_window`, optional `benchmark_returns` | Inserts `metrics_snapshot` (sharpe, drawdown, `exposures_json`, hhi, beta, `extended_json`) |
+| `latest_snapshot` | `portfolio_id` | Latest row or `None` |
+| `list_snapshots` | `portfolio_id`, optional time range | Time-ordered snapshots |
+| `AlertEvaluator.evaluate` | `portfolio_id`, optional `snapshot` | Compares active rules (`drawdown`, `sector_weight_max`, `cash_min`, `sharpe`) to snapshot / `cash_balance`; inserts `alert_events` on breach only |
+
+Reads holdings + `market_prices` (and related portfolio context used by the API/analytics path). `AlertEvaluator` reads `alert_rules` + latest/`provided` `metrics_snapshot` (+ `portfolios.cash_balance` for `cash_min`); writes `alert_events` when a threshold matches. Does **not** mutate `holdings`. **Notify, don’t trade** — no orders, no auto-rebalance. Code defaults such as `DEFAULT_ROLLING_WINDOW` and metric knobs are documented in [`configuration.md`](configuration.md) (not env).
+
+### Protocols
+
+No external I/O protocols. Tests use DB fixtures and synthetic price series; assert golden numbers from `metrics.py`. Do not inject LLM runnables here.
+
+### Isolation
+
+Same as Market: zero LangChain/LLM imports under `src/pis/agents/analytics/` (`tests/test_agent_isolation_market_analytics.py`).
+
+### HITL
+
+Analytics is math-only. It never places orders or changes holdings. Alert evaluation is **notify, don’t trade**: breached rules create `alert_events` only. HTTP list/create: `GET/POST /alerts/rules`, `GET /alerts/events` (portfolio-scoped; see [`api.md`](api.md)).
+
+---
+
+## Advisor
+
+**Path:** [`src/pis/agents/advisor/`](../src/pis/agents/advisor/) — [`agent.py`](../src/pis/agents/advisor/agent.py), context [`context.py`](../src/pis/agents/advisor/context.py), schema [`schema.py`](../src/pis/agents/advisor/schema.py), LLM factory [`llm.py`](../src/pis/agents/advisor/llm.py).
+
+### Role
+
+Synthesize a structured **textual** recommendation (`AdvisorProposal`) from Analytics/DB metrics + journal similarity (+ optional news in context). Proposals only — **HITL; no trade execution; must not mutate holdings.**
+
+### Input / output
+
+| Operation | Input | Output / DB effect |
+|-----------|--------|-------------------|
+| `advise` | `portfolio_id`, `query_text`, `journal_top_k`, `persist` | `AdvisorProposal` (`proposal`, `rationale`, `metric_references`, `confidence`). If `persist=True`, may write a `journal_entries` row with `status=proposed` + `proposal_json` — **never** changes holding quantities |
+
+Prompt text is built by `format_advisor_prompt`; numeric fields must come only from `AdvisorContext` (Analytics/DB), not from LLM recalculation. Public API must not expose `execute_trade` / order methods (`tests/test_advisor_hitl.py`).
+
+### Protocols / injectables
+
+| Surface | Path | Role |
+|---------|------|------|
+| `SupportsInvoke` / LangChain `Runnable` | ctor `llm=` | Mockable chat; production via `get_llm()` |
+| `static_json_llm(payload)` | [`agent.py`](../src/pis/agents/advisor/agent.py) | Fixed JSON stub for tests / no-key default |
+| `get_llm()` | [`llm.py`](../src/pis/agents/advisor/llm.py) | `stub` (default) or `openai` (needs `OPENAI_API_KEY`); missing key → stub |
+| `ContextBuilder` | protocol in `agent.py`; default `AdvisorContextBuilder` | Inject fake context in unit tests |
+| `JournalAgent` | optional `journal_agent=` | Persistence + retrieval; inject with `FakeEmbeddingProvider` |
+
+API: `get_advisor_agent` in [`routes_advisor.py`](../src/pis/api/routes_advisor.py) — override dependency or pass `static_json_llm` / mocked agent in tests.
+
+### Isolation
+
+Advisor **may** use LangChain. Market and Analytics must remain free of Advisor/LLM imports.
+
+### HITL (Advisor)
+
+- Returns proposals only; confirm/reject/outcome are separate decision/journal paths.
+- **Must not mutate holdings** (quantity / avg_cost). Advise + optional `proposed` journal row are memory/insight only.
+- Numbers in prompts and `metric_references` are supplied from Analytics/DB context — LLM must not invent metrics.
+
+---
+
+## Journal
+
+**Path:** [`src/pis/agents/journal/`](../src/pis/agents/journal/) — [`agent.py`](../src/pis/agents/journal/agent.py), embeddings [`embeddings.py`](../src/pis/agents/journal/embeddings.py).
+
+### Role
+
+Vector memory for decisions: embed text, store/search/list entries, update outcomes / lifecycle status. **Must not mutate holdings.**
+
+### Input / output
+
+| Operation | Input | Output / DB effect |
+|-----------|--------|-------------------|
+| `save_entry` | decision, reasoning_text, optional outcome/status/`proposal_json`/`portfolio_id` | Inserts `journal_entries` with embedding |
+| `list_entries` | optional portfolio/status/date filters | Newest-first list (read-only) |
+| `search_similar` | `query_text`, `top_k` | Cosine nearest neighbors via PGVector |
+| `update_outcome` | `entry_id`, `outcome_json` | Updates outcome; sets status toward `outcome_recorded` |
+
+Confirm / reject API routes (`POST /decisions/confirm`, `POST /decisions/reject`) call Journal save with `accepted` / `rejected` and assert holdings fingerprints unchanged.
+
+### Protocols
+
+| Protocol | Path | Method | Concrete / fake |
+|----------|------|--------|-----------------|
+| `EmbeddingProvider` | [`embeddings.py`](../src/pis/agents/journal/embeddings.py) | `dimensions` + `embed(text) → list[float]` | `FakeEmbeddingProvider` (default); `OpenAIEmbeddingProvider`; factory `get_embedding_provider()` (`fake` \| `openai`) |
+
+Inject via `JournalAgent(session, embedding_provider=FakeEmbeddingProvider())` or override `get_journal_agent` / `EMBEDDING_PROVIDER=fake` in API tests. Dimension must match `journal_entries.embedding` / `EMBEDDING_DIMENSIONS` (see [`schema.md`](schema.md)).
+
+### Isolation
+
+Journal uses embeddings (fake or OpenAI), not Market/Analytics math. Do not move numeric portfolio calculations into embedding or LLM paths.
+
+### HITL (Journal)
+
+- Stores what the human (or Advisor with `persist`) recorded — proposal, accept, reject, outcome.
+- **Must not mutate holdings.** Status and `outcome_json` updates are journal-only.
+- There is no journal method that places orders or adjusts quantities.
+
+---
+
+## Test injection cheat-sheet
+
+| Dependency | Typical fake / stub | Injection point |
+|------------|---------------------|-----------------|
+| Prices | `FakePriceFetcher` (`tests/test_price_fetcher.py`) | `MarketAgent(..., price_fetcher=)` |
+| FX | `_FakeFxFetcher` (`tests/test_market_fx.py`) | `MarketAgent(..., fx_fetcher=)` |
+| News | `FakeNewsFetcher` | `MarketAgent(..., news_fetcher=)` |
+| Fundamentals | `FakeFundamentalsFetcher` | `MarketAgent(..., fundamentals_fetcher=)` |
+| Embeddings | `FakeEmbeddingProvider` | `JournalAgent(..., embedding_provider=)` or `EMBEDDING_PROVIDER=fake` |
+| LLM | `static_json_llm({...})` or MagicMock agent | `AdvisorAgent(..., llm=)` / FastAPI `dependency_overrides` |
+
+Prefer fakes over live yfinance/OpenAI in unit tests. Integration tests may use Docker DB with fakes still injected for external I/O.

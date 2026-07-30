@@ -57,16 +57,57 @@ function isHoldingsMutatingRequest(url: string, method: string): boolean {
   return method === 'POST' || method === 'PATCH' || method === 'DELETE' || method === 'PUT'
 }
 
+type TimelineEntry = {
+  id: number
+  date: string
+  decision: string
+  reasoning_text: string
+  status: string
+  portfolio_id: string
+  outcome_json?: Record<string, unknown> | null
+}
+
+const SEEDED_TIMELINE: TimelineEntry[] = [
+  {
+    id: 201,
+    date: '2026-07-28',
+    decision: 'Trim sleeve A',
+    reasoning_text: 'HHI elevated',
+    status: 'accepted',
+    portfolio_id: 'default',
+  },
+  {
+    id: 202,
+    date: '2026-07-29',
+    decision: 'Skip rebalance',
+    reasoning_text: 'No edge vs cost',
+    status: 'rejected',
+    portfolio_id: 'default',
+  },
+  {
+    id: 203,
+    date: '2026-07-30',
+    decision: 'Hold cash sleeve',
+    reasoning_text: 'Awaiting data',
+    status: 'proposed',
+    portfolio_id: 'default',
+  },
+]
+
 function mockDecisionsApi(options?: {
   confirmStatus?: string
   rejectStatus?: string
   initialHoldings?: HoldingRow[]
+  timeline?: TimelineEntry[]
 }) {
   const confirmStatus = options?.confirmStatus ?? 'accepted'
   const rejectStatus = options?.rejectStatus ?? 'rejected'
   const holdings: HoldingRow[] = (options?.initialHoldings ?? []).map((h) => ({
     ...h,
   }))
+  let timeline: TimelineEntry[] = (options?.timeline ?? SEEDED_TIMELINE).map(
+    (e) => ({ ...e }),
+  )
   const holdingsMutatingCalls: Array<{ url: string; method: string }> = []
 
   const fetchMock = vi.fn().mockImplementation((input: RequestInfo | URL, init?: RequestInit) => {
@@ -106,32 +147,59 @@ function mockDecisionsApi(options?: {
         }),
       )
     }
+    // Timeline list — match GET /decisions before confirm/reject paths.
+    if (
+      method === 'GET' &&
+      url.includes('/decisions') &&
+      !url.includes('/decisions/confirm') &&
+      !url.includes('/decisions/reject')
+    ) {
+      const parsed = new URL(url, 'http://api.test')
+      const status = parsed.searchParams.get('status')
+      const start = parsed.searchParams.get('start')
+      const end = parsed.searchParams.get('end')
+      let results = timeline.map((e) => ({ ...e }))
+      if (status) {
+        results = results.filter((e) => e.status === status)
+      }
+      if (start) {
+        results = results.filter((e) => e.date >= start)
+      }
+      if (end) {
+        results = results.filter((e) => e.date <= end)
+      }
+      return Promise.resolve(jsonResponse({ results }))
+    }
     if (url.includes('/decisions/confirm') && method === 'POST') {
+      const entry: TimelineEntry = {
+        id: 101,
+        date: '2026-07-30',
+        decision: PROPOSAL.proposal,
+        reasoning_text: PROPOSAL.rationale,
+        status: confirmStatus,
+        portfolio_id: 'default',
+      }
+      timeline = [entry, ...timeline]
       return Promise.resolve(
         jsonResponse({
-          journal_entry: {
-            id: 101,
-            date: '2026-07-30',
-            decision: PROPOSAL.proposal,
-            reasoning_text: PROPOSAL.rationale,
-            status: confirmStatus,
-            portfolio_id: 'default',
-          },
+          journal_entry: entry,
           holdings_unchanged: true,
         }),
       )
     }
     if (url.includes('/decisions/reject') && method === 'POST') {
+      const entry: TimelineEntry = {
+        id: 102,
+        date: '2026-07-30',
+        decision: PROPOSAL.proposal,
+        reasoning_text: PROPOSAL.rationale,
+        status: rejectStatus,
+        portfolio_id: 'default',
+      }
+      timeline = [entry, ...timeline]
       return Promise.resolve(
         jsonResponse({
-          journal_entry: {
-            id: 102,
-            date: '2026-07-30',
-            decision: PROPOSAL.proposal,
-            reasoning_text: PROPOSAL.rationale,
-            status: rejectStatus,
-            portfolio_id: 'default',
-          },
+          journal_entry: entry,
           holdings_unchanged: true,
         }),
       )
@@ -142,6 +210,7 @@ function mockDecisionsApi(options?: {
   return Object.assign(fetchMock, {
     getHoldings: () => holdings.map((h) => ({ ...h })),
     getHoldingsMutatingCalls: () => [...holdingsMutatingCalls],
+    getTimeline: () => timeline.map((e) => ({ ...e })),
   })
 }
 
@@ -338,6 +407,112 @@ describe('Vista Decisions (§17.4 / §17.5)', () => {
     expect(holdingsQuantities(fetchMock.getHoldings())).toEqual(baseline)
     expect(fetchMock.getHoldingsMutatingCalls()).toEqual([])
     expect(screen.queryByText(/esegui ordine/i)).not.toBeInTheDocument()
+  })
+
+  it('§17.7 timeline: loads GET /decisions; status filter narrows list', async () => {
+    const fetchMock = mockDecisionsApi()
+    vi.stubGlobal('fetch', fetchMock)
+    renderDecisions()
+
+    await waitFor(() => {
+      expect(screen.getByTestId('decisions-timeline-list')).toBeInTheDocument()
+    })
+    expect(screen.getByTestId('decisions-timeline-item-201')).toBeInTheDocument()
+    expect(screen.getByTestId('decisions-timeline-item-202')).toBeInTheDocument()
+    expect(screen.getByTestId('decisions-timeline-item-203')).toBeInTheDocument()
+
+    const listCall = fetchMock.mock.calls.find(
+      ([input, init]) =>
+        String(input).includes('/decisions') &&
+        !String(input).includes('/confirm') &&
+        !String(input).includes('/reject') &&
+        ((init as RequestInit | undefined)?.method ?? 'GET').toUpperCase() ===
+          'GET',
+    )
+    expect(listCall).toBeDefined()
+    expect(String(listCall![0])).toContain('portfolio_id=default')
+
+    fireEvent.change(screen.getByTestId('decisions-timeline-status'), {
+      target: { value: 'rejected' },
+    })
+    fireEvent.click(screen.getByTestId('decisions-timeline-refresh'))
+
+    await waitFor(() => {
+      expect(screen.getByTestId('decisions-timeline-item-202')).toBeInTheDocument()
+    })
+    expect(screen.queryByTestId('decisions-timeline-item-201')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('decisions-timeline-item-203')).not.toBeInTheDocument()
+    expect(screen.getByTestId('decisions-timeline-status-202')).toHaveTextContent(
+      'rejected',
+    )
+
+    const filteredCall = fetchMock.mock.calls.find(
+      ([input]) =>
+        String(input).includes('/decisions') &&
+        String(input).includes('status=rejected'),
+    )
+    expect(filteredCall).toBeDefined()
+    expect(fetchMock.getHoldingsMutatingCalls()).toEqual([])
+    expect(screen.queryByText(/execute trade/i)).not.toBeInTheDocument()
+  })
+
+  it('§17.7 timeline HITL: confirm/reject/outcome refresh list; holdings unchanged', async () => {
+    const baseline = holdingsQuantities(SEEDED_HOLDINGS)
+    const fetchMock = mockDecisionsApi({ initialHoldings: SEEDED_HOLDINGS })
+    const originalImpl = fetchMock.getMockImplementation()!
+    fetchMock.mockImplementation((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input)
+      const method = (init?.method ?? 'GET').toUpperCase()
+      if (
+        url.includes('/journal/entries/') &&
+        url.includes('/outcome') &&
+        method === 'PATCH'
+      ) {
+        const body = JSON.parse(String(init?.body ?? '{}')) as {
+          outcome_json: Record<string, unknown>
+        }
+        const entry = {
+          id: 201,
+          date: '2026-07-28',
+          decision: 'Trim sleeve A',
+          reasoning_text: 'HHI elevated',
+          status: 'outcome_recorded',
+          portfolio_id: 'default',
+          outcome_json: body.outcome_json,
+        }
+        return Promise.resolve(jsonResponse(entry))
+      }
+      return originalImpl(input, init)
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    renderDecisions()
+
+    await waitFor(() => {
+      expect(screen.getByTestId('decisions-timeline-list')).toBeInTheDocument()
+    })
+    expect(holdingsQuantities(fetchMock.getHoldings())).toEqual(baseline)
+
+    await adviseThenOpenActions()
+    fireEvent.click(screen.getByTestId('decisions-confirm'))
+    await waitFor(() => {
+      expect(screen.getByTestId('decisions-status-ok')).toHaveTextContent(
+        /Confermata/i,
+      )
+    })
+    expect(holdingsQuantities(fetchMock.getHoldings())).toEqual(baseline)
+    expect(fetchMock.getHoldingsMutatingCalls()).toEqual([])
+
+    fireEvent.click(screen.getByTestId('decisions-timeline-outcome-201'))
+    expect(screen.getByTestId('decisions-outcome-form')).toBeInTheDocument()
+    fireEvent.change(screen.getByTestId('decisions-outcome-note'), {
+      target: { value: 'Closed as planned' },
+    })
+    fireEvent.click(screen.getByTestId('decisions-outcome-submit'))
+    await waitFor(() => {
+      expect(screen.getByTestId('decisions-outcome-result')).toBeInTheDocument()
+    })
+    expect(holdingsQuantities(fetchMock.getHoldings())).toEqual(baseline)
+    expect(fetchMock.getHoldingsMutatingCalls()).toEqual([])
   })
 
   it('§17.5 HITL: after advise/confirm/reject holdings quantities stay unchanged', async () => {

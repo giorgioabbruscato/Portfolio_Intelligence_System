@@ -118,6 +118,15 @@ describe('Vista Overview (§17.4)', () => {
     expect(screen.getByTestId('overview-metric-drawdown')).toHaveTextContent(
       '-0.0876',
     )
+    expect(screen.getByTestId('overview-metric-cash')).toHaveTextContent(
+      '250.0000',
+    )
+    expect(screen.getByTestId('overview-metric-benchmark')).toHaveTextContent(
+      'SPY',
+    )
+    expect(
+      screen.getByTestId('overview-metric-base-currency'),
+    ).toHaveTextContent('EUR')
     expect(screen.getByTestId('overview-metrics-time')).toHaveTextContent(
       '2026-03-15T12:00:00Z',
     )
@@ -166,5 +175,86 @@ describe('Vista Overview (§17.4)', () => {
       /Conferma o rifiuta/i,
     )
     expect(screen.queryByText(/execute trade/i)).not.toBeInTheDocument()
+  })
+})
+
+describe('Display cash / benchmark / base_currency (§17.7 / §14)', () => {
+  afterEach(() => {
+    clearLocalApiKey()
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
+  it('PATCH portfolio fields reflected on overview from metrics/portfolio API', async () => {
+    clearLocalApiKey()
+    setLocalApiKey('mock-ui-key')
+    let patched = false
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementation((input: RequestInfo | URL) => {
+        const url = String(input)
+        if (url.includes('/portfolios') && !url.match(/\/portfolios\/[^/?]+/)) {
+          return Promise.resolve(
+            jsonResponse([
+              {
+                id: 'default',
+                name: 'Default',
+                base_currency: patched ? 'USD' : 'EUR',
+                cash_balance: patched ? 1000 : 250,
+                benchmark_ticker: patched ? 'QQQ' : 'SPY',
+                created_at: '2026-01-01T00:00:00Z',
+              },
+            ]),
+          )
+        }
+        if (url.includes('/holdings')) {
+          return Promise.resolve(jsonResponse([]))
+        }
+        if (url.includes('/analytics/metrics/')) {
+          return Promise.resolve(
+            jsonResponse({
+              time: '2026-03-15T12:00:00Z',
+              portfolio_id: 'default',
+              sharpe: 1.0,
+              drawdown: -0.01,
+              exposures_json: {},
+              cash_balance: patched ? 1000 : 250,
+              base_currency: patched ? 'USD' : 'EUR',
+              benchmark_ticker: patched ? 'QQQ' : 'SPY',
+            }),
+          )
+        }
+        return Promise.resolve(jsonResponse({ detail: 'not mocked' }, 500))
+      }),
+    )
+
+    const { unmount } = renderOverview()
+    await waitFor(() => {
+      expect(screen.getByTestId('overview-metric-cash')).toHaveTextContent(
+        '250.0000',
+      )
+    })
+    expect(screen.getByTestId('overview-metric-benchmark')).toHaveTextContent(
+      'SPY',
+    )
+    expect(
+      screen.getByTestId('overview-metric-base-currency'),
+    ).toHaveTextContent('EUR')
+
+    patched = true
+    unmount()
+    renderOverview()
+
+    await waitFor(() => {
+      expect(screen.getByTestId('overview-metric-cash')).toHaveTextContent(
+        '1000.0000',
+      )
+    })
+    expect(screen.getByTestId('overview-metric-benchmark')).toHaveTextContent(
+      'QQQ',
+    )
+    expect(
+      screen.getByTestId('overview-metric-base-currency'),
+    ).toHaveTextContent('USD')
   })
 })

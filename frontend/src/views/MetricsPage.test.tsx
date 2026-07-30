@@ -10,7 +10,13 @@ import {
   drawdownSeriesFromHistory,
   equitySeriesFromHistory,
 } from './metricsHistory'
-import type { MetricsHistoryOut } from '../api'
+import {
+  correlationMatrixFromMetrics,
+  hasMetricsDepthFields,
+  rollingSharpeFromMetrics,
+  rollingVolatilityFromMetrics,
+} from './metricsDepth'
+import type { MetricsHistoryOut, MetricsOut } from '../api'
 
 function jsonResponse(data: unknown, status = 200): Response {
   return new Response(JSON.stringify(data), {
@@ -31,11 +37,25 @@ const DRAWDOWN_SERIES = [
   { t: '2026-03-01T00:00:00Z', v: -0.0876 },
 ]
 
+const ROLLING_SHARPE = [
+  { t: '2026-01-10T00:00:00Z', v: 0.8 },
+  { t: '2026-02-01T00:00:00Z', v: 1.1 },
+  { t: '2026-03-01T00:00:00Z', v: 1.05 },
+]
+
+const ROLLING_VOL = [
+  { t: '2026-01-10T00:00:00Z', v: 0.12 },
+  { t: '2026-02-01T00:00:00Z', v: 0.15 },
+  { t: '2026-03-01T00:00:00Z', v: 0.14 },
+]
+
 const FIXTURE = {
   time: '2026-03-15T12:00:00Z',
   portfolio_id: 'default',
   sharpe: 1.2345,
   drawdown: -0.0876,
+  hhi: 0.475,
+  beta: 1.05,
   exposures_json: {
     by_asset: { AAPL: 0.6, CASH: 0.15, VWCE: 0.25 },
     by_sector: { Cash: 0.15, Global: 0.25, Tech: 0.6 },
@@ -43,7 +63,18 @@ const FIXTURE = {
   cash_balance: 250,
   base_currency: 'EUR',
   benchmark_ticker: 'SPY',
-  extended_json: { equity_curve: EQUITY_CURVE },
+  extended_json: {
+    equity_curve: EQUITY_CURVE,
+    rolling_sharpe: ROLLING_SHARPE,
+    rolling_volatility: ROLLING_VOL,
+    correlation_matrix: {
+      tickers: ['AAPL', 'VWCE'],
+      matrix: [
+        [1.0, 0.42],
+        [0.42, 1.0],
+      ],
+    },
+  },
 }
 
 const HISTORY_FIXTURE: MetricsHistoryOut = {
@@ -103,6 +134,9 @@ function assertNoMetricRecalc(source: string): void {
   expect(source).not.toMatch(/Math\.(sqrt|pow|log|mean)/)
   expect(source).not.toMatch(/computeSharpe|maxDrawdown|stdDev|variance/i)
   expect(source).not.toMatch(/compute_equity|equityCurve\s*\(/i)
+  expect(source).not.toMatch(
+    /computeRolling|computeBeta|computeHhi|correlationCoef|pearson/i,
+  )
 }
 
 describe('Vista Metrics (§17.4)', () => {
@@ -129,6 +163,11 @@ describe('Vista Metrics (§17.4)', () => {
       expect(screen.getByTestId('metrics-sharpe')).toHaveTextContent('1.2345')
     })
     expect(screen.getByTestId('metrics-drawdown')).toHaveTextContent('-0.0876')
+    expect(screen.getByTestId('metrics-cash')).toHaveTextContent('250.0000')
+    expect(screen.getByTestId('metrics-benchmark')).toHaveTextContent('SPY')
+    expect(screen.getByTestId('metrics-base-currency')).toHaveTextContent(
+      'EUR',
+    )
     expect(screen.getByTestId('metrics-snapshot-time')).toHaveTextContent(
       '2026-03-15T12:00:00Z',
     )
@@ -209,6 +248,133 @@ describe('Vista Metrics (§17.4)', () => {
     expect(source).toMatch(/metrics\.sharpe/)
     expect(source).toMatch(/metrics\.drawdown/)
     expect(source).toMatch(/exposures_json/)
+    expect(source).toMatch(/cash_balance/)
+    expect(source).toMatch(/benchmark_ticker/)
+    expect(source).toMatch(/base_currency/)
+  })
+})
+
+describe('Display cash / benchmark / base_currency (§17.7 / §14)', () => {
+  afterEach(() => {
+    clearLocalApiKey()
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
+  it('PATCH portfolio fields reflected on metrics from API (display only)', async () => {
+    clearLocalApiKey()
+    setLocalApiKey('mock-ui-key')
+    let patched = false
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementation((input: RequestInfo | URL) => {
+        const url = String(input)
+        if (url.includes('/portfolios') && !url.match(/\/portfolios\/[^/?]+/)) {
+          return Promise.resolve(
+            jsonResponse([
+              {
+                id: 'default',
+                name: 'Default',
+                base_currency: patched ? 'USD' : 'EUR',
+                cash_balance: patched ? 1000 : 250,
+                benchmark_ticker: patched ? 'QQQ' : 'SPY',
+                created_at: '2026-01-01T00:00:00Z',
+              },
+            ]),
+          )
+        }
+        if (url.includes('/holdings')) {
+          return Promise.resolve(jsonResponse([]))
+        }
+        if (url.includes('/history')) {
+          return Promise.resolve(jsonResponse(HISTORY_FIXTURE))
+        }
+        if (url.includes('/analytics/metrics/')) {
+          return Promise.resolve(
+            jsonResponse({
+              ...FIXTURE,
+              cash_balance: patched ? 1000 : 250,
+              base_currency: patched ? 'USD' : 'EUR',
+              benchmark_ticker: patched ? 'QQQ' : 'SPY',
+            }),
+          )
+        }
+        return Promise.resolve(jsonResponse({ detail: 'not mocked' }, 500))
+      }),
+    )
+
+    const { unmount } = renderMetrics()
+    await waitFor(() => {
+      expect(screen.getByTestId('metrics-cash')).toHaveTextContent('250.0000')
+    })
+    expect(screen.getByTestId('metrics-benchmark')).toHaveTextContent('SPY')
+    expect(screen.getByTestId('metrics-base-currency')).toHaveTextContent(
+      'EUR',
+    )
+
+    patched = true
+    unmount()
+    renderMetrics()
+
+    await waitFor(() => {
+      expect(screen.getByTestId('metrics-cash')).toHaveTextContent('1000.0000')
+    })
+    expect(screen.getByTestId('metrics-benchmark')).toHaveTextContent('QQQ')
+    expect(screen.getByTestId('metrics-base-currency')).toHaveTextContent(
+      'USD',
+    )
+  })
+
+  it('shows portfolio cash/benchmark/base when metrics snapshot missing', async () => {
+    clearLocalApiKey()
+    setLocalApiKey('mock-ui-key')
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementation((input: RequestInfo | URL) => {
+        const url = String(input)
+        if (url.includes('/portfolios') && !url.match(/\/portfolios\/[^/?]+/)) {
+          return Promise.resolve(
+            jsonResponse([
+              {
+                id: 'default',
+                name: 'Default',
+                base_currency: 'GBP',
+                cash_balance: 42,
+                benchmark_ticker: 'VUAG.L',
+                created_at: '2026-01-01T00:00:00Z',
+              },
+            ]),
+          )
+        }
+        if (url.includes('/holdings')) {
+          return Promise.resolve(jsonResponse([]))
+        }
+        if (url.includes('/history')) {
+          return Promise.resolve(
+            jsonResponse({
+              portfolio_id: 'default',
+              snapshots: [],
+              series: { drawdown: [] },
+            }),
+          )
+        }
+        if (url.includes('/analytics/metrics/')) {
+          return Promise.resolve(jsonResponse({ detail: 'not found' }, 404))
+        }
+        return Promise.resolve(jsonResponse({ detail: 'not mocked' }, 500))
+      }),
+    )
+
+    renderMetrics()
+
+    await waitFor(() => {
+      expect(screen.getByTestId('metrics-cash')).toHaveTextContent('42.0000')
+    })
+    expect(screen.getByTestId('metrics-benchmark')).toHaveTextContent('VUAG.L')
+    expect(screen.getByTestId('metrics-base-currency')).toHaveTextContent(
+      'GBP',
+    )
+    expect(screen.getByTestId('metrics-empty')).toBeInTheDocument()
   })
 })
 
@@ -263,16 +429,166 @@ describe('Charts metrics history (§17.6)', () => {
     const here = dirname(fileURLToPath(import.meta.url))
     const page = readFileSync(join(here, 'MetricsPage.tsx'), 'utf8')
     const helpers = readFileSync(join(here, 'metricsHistory.ts'), 'utf8')
+    const depth = readFileSync(join(here, 'metricsDepth.ts'), 'utf8')
     const chart = readFileSync(
       join(here, '../components/SeriesChart.tsx'),
       'utf8',
     )
     assertNoMetricRecalc(page)
     assertNoMetricRecalc(helpers)
+    assertNoMetricRecalc(depth)
     assertNoMetricRecalc(chart)
     expect(page).toMatch(/getMetricsHistory/)
     expect(helpers).toMatch(/extended_json/)
     expect(helpers).toMatch(/series\.drawdown/)
+    expect(depth).toMatch(/rolling_sharpe/)
+    expect(depth).toMatch(/correlation_matrix/)
     expect(chart).toMatch(/SVG/)
+  })
+})
+
+describe('Panels metrics depth (§17.7)', () => {
+  beforeEach(() => {
+    clearLocalApiKey()
+    setLocalApiKey('mock-ui-key')
+    vi.stubGlobal('fetch', mockMetricsApi())
+  })
+
+  afterEach(() => {
+    clearLocalApiKey()
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
+  it('panels present when JSON API exposes rolling, correlation, beta, HHI', async () => {
+    renderMetrics()
+
+    await waitFor(() => {
+      expect(screen.getByTestId('metrics-hhi')).toHaveTextContent('0.4750')
+    })
+    expect(screen.getByTestId('metrics-beta')).toHaveTextContent('1.0500')
+    expect(screen.getByTestId('metrics-depth-hhi')).toHaveTextContent('0.4750')
+    expect(screen.getByTestId('metrics-depth-beta')).toHaveTextContent('1.0500')
+
+    expect(screen.getByTestId('metrics-depth-rolling')).toBeInTheDocument()
+    expect(screen.getByTestId('metrics-chart-rolling-sharpe')).toHaveAttribute(
+      'data-point-count',
+      '3',
+    )
+    expect(screen.getByTestId('metrics-chart-rolling-vol')).toHaveAttribute(
+      'data-point-count',
+      '3',
+    )
+    expect(
+      screen.getByTestId('metrics-chart-rolling-sharpe-last'),
+    ).toHaveTextContent('1.0500')
+    expect(
+      screen.getByTestId('metrics-chart-rolling-vol-last'),
+    ).toHaveTextContent('0.1400')
+
+    expect(screen.getByTestId('metrics-depth-correlation')).toBeInTheDocument()
+    expect(screen.getByTestId('metrics-corr-AAPL-VWCE')).toHaveTextContent(
+      '0.4200',
+    )
+    expect(screen.getByTestId('metrics-corr-VWCE-AAPL')).toHaveTextContent(
+      '0.4200',
+    )
+    expect(screen.getByTestId('metrics-corr-AAPL-AAPL')).toHaveTextContent(
+      '1.0000',
+    )
+  })
+
+  it('depth extractors select API fields without recomputing', () => {
+    const metrics = FIXTURE as MetricsOut
+    expect(rollingSharpeFromMetrics(metrics)).toEqual(ROLLING_SHARPE)
+    expect(rollingVolatilityFromMetrics(metrics)).toEqual(ROLLING_VOL)
+    expect(correlationMatrixFromMetrics(metrics)).toEqual({
+      tickers: ['AAPL', 'VWCE'],
+      matrix: [
+        [1.0, 0.42],
+        [0.42, 1.0],
+      ],
+    })
+    expect(hasMetricsDepthFields(metrics)).toBe(true)
+    expect(hasMetricsDepthFields(null)).toBe(false)
+    expect(
+      hasMetricsDepthFields({
+        ...FIXTURE,
+        hhi: null,
+        beta: null,
+        extended_json: { equity_curve: EQUITY_CURVE },
+      } as MetricsOut),
+    ).toBe(false)
+  })
+
+  it('TS depth path does not recalculate rolling/correlation/beta/HHI', () => {
+    const here = dirname(fileURLToPath(import.meta.url))
+    const page = readFileSync(join(here, 'MetricsPage.tsx'), 'utf8')
+    const depth = readFileSync(join(here, 'metricsDepth.ts'), 'utf8')
+    assertNoMetricRecalc(page)
+    assertNoMetricRecalc(depth)
+    expect(page).not.toMatch(/Math\.(abs|max|min)/)
+    expect(page).toMatch(/metrics\.hhi/)
+    expect(page).toMatch(/metrics\.beta/)
+    expect(page).toMatch(/rollingSharpeFromMetrics/)
+    expect(page).toMatch(/correlationMatrixFromMetrics/)
+    expect(depth).toMatch(/extended_json/)
+  })
+
+  it('shows depth empty when snapshot lacks depth fields', async () => {
+    const shallow = {
+      ...FIXTURE,
+      hhi: null,
+      beta: null,
+      extended_json: { equity_curve: EQUITY_CURVE },
+    }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementation((input: RequestInfo | URL) => {
+        const url = String(input)
+        if (url.includes('/portfolios') && !url.match(/\/portfolios\/[^/?]+/)) {
+          return Promise.resolve(
+            jsonResponse([
+              {
+                id: 'default',
+                name: 'Default',
+                base_currency: 'EUR',
+                cash_balance: 250,
+                benchmark_ticker: 'SPY',
+                created_at: '2026-01-01T00:00:00Z',
+              },
+            ]),
+          )
+        }
+        if (url.includes('/holdings')) {
+          return Promise.resolve(jsonResponse([]))
+        }
+        if (url.includes('/history')) {
+          return Promise.resolve(
+            jsonResponse({
+              portfolio_id: 'default',
+              snapshots: [shallow],
+              series: { drawdown: DRAWDOWN_SERIES },
+            }),
+          )
+        }
+        if (url.includes('/analytics/metrics/')) {
+          return Promise.resolve(jsonResponse(shallow))
+        }
+        return Promise.resolve(jsonResponse({ detail: 'not mocked' }, 500))
+      }),
+    )
+
+    renderMetrics()
+
+    await waitFor(() => {
+      expect(screen.getByTestId('metrics-sharpe')).toHaveTextContent('1.2345')
+    })
+    expect(screen.getByTestId('metrics-depth-empty')).toBeInTheDocument()
+    expect(screen.queryByTestId('metrics-hhi')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('metrics-depth-rolling')).not.toBeInTheDocument()
+    expect(
+      screen.queryByTestId('metrics-depth-correlation'),
+    ).not.toBeInTheDocument()
   })
 })

@@ -128,3 +128,46 @@
 .pis-metrics__table td {
   color: var(--color-ink);
 }
+
+.pis-metrics__corr-wrap {
+  overflow-x: auto;
+  margin-top: var(--spacing-md);
+}
+
+.pis-metrics__table--corr th,
+.pis-metrics__table--corr td {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  padding-right: var(--spacing-md);
+}
+
+.pis-metrics__table--corr th:first-child,
+.pis-metrics__table--corr td:first-child {
+  text-align: left;
+  position: sticky;
+  left: 0;
+  background-color: var(--color-canvas-dark);
+}
+
+.pis-surface-band--light .pis-metrics__table--corr th:first-child,
+.pis-surface-band--light .pis-metrics__table--corr td:first-child {
+  background-color: var(--color-canvas-light);
+}
+
+.pis-metrics__depth-block {
+  margin-top: var(--spacing-xl);
+}
+
+.pis-metrics__depth-block:first-of-type {
+  margin-top: var(--spacing-md);
+}
+
+.pis-metrics__depth-subtitle {
+  font-family: var(--font-body);
+  font-size: var(--type-body-md-size);
+  font-weight: 600;
+  line-height: var(--type-body-md-line-height);
+  letter-spacing: var(--type-body-md-letter-spacing);
+  color: var(--color-on-dark);
+  margin: 0 0 var(--spacing-md);
+}
