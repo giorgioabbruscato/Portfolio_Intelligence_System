@@ -128,8 +128,8 @@ def test_api_holdings_and_metrics_isolated_by_portfolio(scoped_client) -> None:
     assert all(row["asset_id"] != vwce_id for row in list_a.json())
     assert all(row["asset_id"] != aapl_id for row in list_b.json())
 
-    metrics_a = client.get("/analytics/metrics/alpha", params={"compute": True})
-    metrics_b = client.get("/analytics/metrics/beta", params={"compute": True})
+    metrics_a = client.post("/analytics/metrics/alpha/compute")
+    metrics_b = client.post("/analytics/metrics/beta/compute")
     assert metrics_a.status_code == 200 and metrics_b.status_code == 200
     body_a = metrics_a.json()
     body_b = metrics_b.json()

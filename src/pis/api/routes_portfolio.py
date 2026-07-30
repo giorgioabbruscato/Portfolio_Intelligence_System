@@ -252,7 +252,11 @@ def delete_asset(
     session.commit()
 
 
-@router.get("/holdings", response_model=list[HoldingOut])
+@router.get(
+    "/holdings",
+    response_model=list[HoldingOut],
+    dependencies=[Depends(require_api_key)],
+)
 def list_holdings(
     portfolio_id: str = Query(default=DEFAULT_PORTFOLIO_ID, min_length=1, max_length=64),
     session: Session = Depends(get_db_session),
@@ -428,6 +432,7 @@ async def import_holdings(
         default_portfolio_id=portfolio_id,
         default_asset_type=asset_type,
         default_currency=currency,
+        owner=user,
     )
     if not dry_run:
         record_audit(
@@ -468,7 +473,11 @@ async def import_holdings(
     )
 
 
-@router.get("/holdings/{holding_id}", response_model=HoldingOut)
+@router.get(
+    "/holdings/{holding_id}",
+    response_model=HoldingOut,
+    dependencies=[Depends(require_api_key)],
+)
 def get_holding(
     holding_id: int,
     session: Session = Depends(get_db_session),

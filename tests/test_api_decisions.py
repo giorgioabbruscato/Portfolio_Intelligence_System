@@ -327,6 +327,7 @@ def test_confirm_then_outcome_sets_status_finale_holdings_unchanged() -> None:
         outcome_json={"status": "accepted"},
         status=DecisionStatus.ACCEPTED,
         proposal_json=None,
+        portfolio_id=None,
     )
     realized = {"result": "held", "note": "no trade"}
     outcome_recorded = SimpleNamespace(
@@ -337,11 +338,23 @@ def test_confirm_then_outcome_sets_status_finale_holdings_unchanged() -> None:
         outcome_json=realized,
         status=DecisionStatus.OUTCOME_RECORDED,
         proposal_json=None,
+        portfolio_id=None,
     )
 
     mock_journal = MagicMock()
     mock_journal.save_entry.return_value = accepted
     mock_journal.update_outcome.return_value = outcome_recorded
+
+    from pis.models.journal_entry import JournalEntry
+
+    real_get = session.get
+
+    def _get(model: object, ident: object) -> object | None:
+        if model is JournalEntry:
+            return accepted if ident == 7 else None
+        return real_get(model, ident)
+
+    session.get = _get  # type: ignore[method-assign]
 
     app = create_app(settings=get_settings(), engine=engine)
 

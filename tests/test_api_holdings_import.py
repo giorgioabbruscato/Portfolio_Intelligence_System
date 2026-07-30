@@ -1,6 +1,8 @@
-"""Verifica §26: POST /holdings/import dry-run vs apply; auth; error report."""
+"""Verifica §26 / §32.1: POST /holdings/import dry-run vs apply; auth; ownership."""
 
 from __future__ import annotations
+
+from decimal import Decimal
 
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, func, select
@@ -12,9 +14,10 @@ from pis.api.main import create_app
 from pis.config import Settings, get_settings
 from pis.models.asset import Asset
 from pis.models.base import Base
+from pis.models.enums import AssetType
 from pis.models.holding import Holding
 from pis.models.portfolio import DEFAULT_PORTFOLIO_ID, Portfolio
-from pis.models.user import User
+from pis.models.user import User, hash_api_key
 
 CSV_OK = b"ticker,quantity,avg_cost,portfolio_id\nVWCE,10.5,80.25,default\nAAPL,2,190.0,default\n"
 CSV_WITH_BAD = (
@@ -182,5 +185,99 @@ def test_import_unknown_portfolio_is_row_error_without_writes() -> None:
 
         with engine.connect() as conn:
             assert conn.execute(select(func.count()).select_from(Holding)).scalar() == 0
+    finally:
+        engine.dispose()
+
+
+def test_import_apply_rejects_foreign_portfolio_rows_multi_user() -> None:
+    """§32.1: user A apply CSV with row on B's portfolio → error/skip, no write."""
+    engine = create_engine(
+        "sqlite://",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+    tables = [User.__table__, Portfolio.__table__, Asset.__table__, Holding.__table__]
+    Base.metadata.create_all(engine, tables=tables)
+    factory = sessionmaker(bind=engine, autoflush=False, autocommit=False)
+    seed = factory()
+    alice = User(username="alice", api_key_hash=hash_api_key("alice-key"))
+    bob = User(username="bob", api_key_hash=hash_api_key("bob-key"))
+    seed.add_all([alice, bob])
+    seed.flush()
+    seed.add_all(
+        [
+            Portfolio(
+                id="alice-book",
+                name="Alice Book",
+                base_currency="EUR",
+                cash_balance=Decimal("0"),
+                owner_user_id=alice.id,
+            ),
+            Portfolio(
+                id="bob-book",
+                name="Bob Book",
+                base_currency="USD",
+                cash_balance=Decimal("0"),
+                owner_user_id=bob.id,
+            ),
+            Portfolio(
+                id=DEFAULT_PORTFOLIO_ID,
+                name="Default",
+                base_currency="USD",
+                cash_balance=Decimal("0"),
+                owner_user_id=None,
+            ),
+        ]
+    )
+    seed.add(Asset(ticker="MSFT", type=AssetType.STOCK, currency="USD", sector=None))
+    seed.commit()
+    bob_holdings_before = seed.scalar(
+        select(func.count()).select_from(Holding).where(Holding.portfolio_id == "bob-book")
+    )
+    seed.close()
+
+    settings = Settings(
+        _env_file=None,
+        database_url="postgresql+psycopg2://u:p@localhost/db",
+        pis_multi_user=True,
+    )
+    app = create_app(settings=settings, engine=engine)
+    # Default query portfolio is Alice's; CSV also targets Bob's book.
+    csv_bytes = (
+        b"ticker,quantity,avg_cost,portfolio_id\n"
+        b"AAPL,3,150,alice-book\n"
+        b"MSFT,99,200,bob-book\n"
+    )
+    try:
+        with TestClient(app) as client:
+            response = client.post(
+                "/holdings/import",
+                params={"dry_run": "false", "portfolio_id": "alice-book"},
+                files={"file": ("holdings.csv", csv_bytes, "text/csv")},
+                headers={API_KEY_HEADER: "alice-key"},
+            )
+        assert response.status_code == 200
+        body = response.json()
+        assert body["applied_count"] == 1
+        assert body["error_count"] == 1
+        by_ticker = {r["ticker"]: r for r in body["rows"]}
+        assert by_ticker["AAPL"]["status"] == "created"
+        assert by_ticker["AAPL"]["portfolio_id"] == "alice-book"
+        assert by_ticker["MSFT"]["status"] == "error"
+        assert "portfolio not found" in (by_ticker["MSFT"]["message"] or "")
+
+        with engine.connect() as conn:
+            alice_n = conn.execute(
+                select(func.count())
+                .select_from(Holding)
+                .where(Holding.portfolio_id == "alice-book")
+            ).scalar()
+            bob_n = conn.execute(
+                select(func.count())
+                .select_from(Holding)
+                .where(Holding.portfolio_id == "bob-book")
+            ).scalar()
+        assert alice_n == 1
+        assert bob_n == bob_holdings_before == 0
     finally:
         engine.dispose()

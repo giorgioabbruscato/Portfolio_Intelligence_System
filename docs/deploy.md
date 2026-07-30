@@ -21,8 +21,9 @@ Use this before exposing the API (or SPA) on a shared host. Secrets stay in loca
 | 6 | **No trade** | Confirm product boundaries | No order placement, no auto-rebalance, no broker `place_order`. Holdings change only via explicit CRUD / CSV import confirm / broker sync **confirm**. |
 | 7 | **Rate limit** | Enable write/advise limits when exposed | Example: `RATE_LIMIT_REQUESTS=60`, `RATE_LIMIT_WINDOW_SECONDS=60`. `GET /health` is never limited. |
 | 8 | **CORS / SPA** | Origins and static serve match how you host | `CORS_ORIGINS` lists the browser origin(s). Optional: `SERVE_FRONTEND=true` after `npm run build` in `frontend/`. |
-| 9 | **Reverse proxy** | TLS + proxy in front of uvicorn | Terminate TLS at nginx/Caddy/Traefik; proxy to `127.0.0.1:8000` (or container). Forward `/health` for probes. |
-| 10 | **Backup** | Schedule logical dumps | [README_SETUP.md § Backup and restore](../README_SETUP.md#backup-and-restore); treat dumps like secrets. |
+| 9 | **Reverse proxy** | TLS + proxy in front of uvicorn | Terminate TLS at nginx/Caddy/Traefik; proxy to `127.0.0.1:8000` (or container). Forward `/health` for probes. Prefer `Strict-Transport-Security` at the proxy (app does not set HSTS). |
+| 10 | **Security headers** | App sets CSP / nosniff / referrer / frame deny | Every response (including `GET /health` and `/app`) gets `Content-Security-Policy` (`frame-ancestors 'none'`), `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `X-Frame-Options: DENY`. Do not strip these at the proxy. |
+| 11 | **Backup** | Schedule logical dumps | [README_SETUP.md § Backup and restore](../README_SETUP.md#backup-and-restore); treat dumps like secrets. |
 
 ---
 
@@ -66,7 +67,7 @@ uvicorn pis.api.main:app --host 127.0.0.1 --port 8000
 ```
 
 - Bind to `127.0.0.1` when a reverse proxy terminates TLS on `:443`.
-- Probe: `GET /health` (public; no API key; not rate-limited).
+- Probe: `GET /health` (public; no API key; not rate-limited). Responses include the §32.2 security headers (CSP, `X-Content-Type-Options`, `Referrer-Policy`, `X-Frame-Options`).
 - Write/advise clients send `X-API-Key: <PIS_API_KEY>` when the gate is on.
 
 SPA options:
@@ -104,7 +105,9 @@ Caddy equivalent idea: `reverse_proxy 127.0.0.1:8000` with automatic HTTPS. Ensu
 | Knob | Deploy expectation |
 |------|-------------------|
 | `DATABASE_URL` | Reachable Postgres with Timescale + `vector` |
+| `PIS_ENV` | `production` (or `prod`) outside trusted laptop — fail-closed without a key |
 | `PIS_API_KEY` | Non-empty outside trusted laptop |
+| `PIS_ALLOW_OPEN_API` | Leave `false` on shared hosts; only `true` for an explicit open API |
 | `PIS_MULTI_USER` | `false` unless you need per-user ownership |
 | `EMBEDDING_PROVIDER` / `LLM_PROVIDER` | `fake`/`stub` without keys; `openai` only with `OPENAI_API_KEY` in `.env` |
 | `RATE_LIMIT_REQUESTS` | `> 0` when the API is reachable beyond localhost |

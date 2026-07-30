@@ -11,10 +11,11 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy.engine import Engine
 
-from pis.config import Settings, get_settings
+from pis.config import Settings, get_settings, validate_auth_settings
 from pis.db.engine import create_db_engine
 from pis.db.ready import check_db_ready
 from pis.api.rate_limit import RateLimitMiddleware, SlidingWindowCounter
+from pis.api.security_headers import SecurityHeadersMiddleware
 from pis.api.routes_portfolio import router as portfolio_router
 from pis.api.routes_market import router as market_router
 from pis.api.routes_analytics import router as analytics_router
@@ -46,6 +47,9 @@ def create_app(
     """
 
     resolved_settings = settings or get_settings()
+    # §32.1: fail-closed production — refuse start if API key empty without
+    # explicit PIS_ALLOW_OPEN_API (dev/test defaults stay open).
+    validate_auth_settings(resolved_settings)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
@@ -60,6 +64,10 @@ def create_app(
                 resolved_engine.dispose()
 
     app = FastAPI(title="Portfolio Intelligence System", lifespan=lifespan)
+
+    # §32.2: security headers on every response (CSP, nosniff, referrer, frame deny).
+    # Added first so it runs outermost after later middlewares (Starlette reverse order).
+    app.add_middleware(SecurityHeadersMiddleware)
 
     cors_origins = _cors_origin_list(resolved_settings.cors_origins)
     if cors_origins:

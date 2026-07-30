@@ -95,7 +95,8 @@ Product path (post-MVP): **portfolio entity → fetch → analytics depth → ad
 | Portfolio entity | CRUD | `/portfolios` | Named book: cash, base currency, benchmark; scopes holdings/metrics |
 | Holdings / assets | CRUD | `/assets`, `/holdings` | Explicit user writes only |
 | Fetch prices | `POST` | `/market/fetch` | Upserts asset + OHLCV |
-| Metrics (latest) | `GET` | `/analytics/metrics/{portfolio_id}` | Python snapshot (`?compute=true` to recompute) |
+| Metrics (latest) | `GET` | `/analytics/metrics/{portfolio_id}` | Python snapshot (read-only) |
+| Metrics (recompute) | `POST` | `/analytics/metrics/{portfolio_id}/compute` | Compute+persist snapshot (not holdings) |
 | Analytics depth | `GET` | `/analytics/metrics/{portfolio_id}/history` | Snapshot history + chart series (Sharpe, drawdown, …) |
 | Advise | `POST` | `/advisor/advise` | Proposal text only; **no** holdings mutation |
 | Accept / reject (HITL) | `POST` | `/decisions/confirm`, `/decisions/reject` | Journal `accepted` / `rejected`; **no** holdings mutation |
@@ -147,8 +148,8 @@ curl -s -X POST http://127.0.0.1:8000/market/fetch \
   -H 'Content-Type: application/json' \
   -d '{"ticker":"VWCE","period":"1mo","asset_type":"ETF"}'
 
-# 4. Analytics — latest snapshot + history depth (Python only; no LLM math)
-curl -s 'http://127.0.0.1:8000/analytics/metrics/default?compute=true'
+# 4. Analytics — recompute snapshot then read history (Python only; no LLM math)
+curl -s -X POST http://127.0.0.1:8000/analytics/metrics/default/compute
 curl -s 'http://127.0.0.1:8000/analytics/metrics/default/history'
 
 # 5. Advise (stub JSON or OpenAI — proposal text only; holdings unchanged)

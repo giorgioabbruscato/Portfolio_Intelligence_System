@@ -4,12 +4,19 @@ import type { MetricsHistoryOut, MetricsOut } from './types'
 
 export function getMetrics(
   portfolioId: string,
-  options: { compute?: boolean } = {},
   client: ApiClient = apiClient,
 ): Promise<MetricsOut> {
-  return client.get<MetricsOut>(`/analytics/metrics/${encodeURIComponent(portfolioId)}`, {
-    compute: options.compute === true ? true : undefined,
-  })
+  return client.get<MetricsOut>(`/analytics/metrics/${encodeURIComponent(portfolioId)}`)
+}
+
+/** Recompute + persist snapshot (POST; requires API key when gate is on). */
+export function computeMetrics(
+  portfolioId: string,
+  client: ApiClient = apiClient,
+): Promise<MetricsOut> {
+  return client.post<MetricsOut>(
+    `/analytics/metrics/${encodeURIComponent(portfolioId)}/compute`,
+  )
 }
 
 export function getMetricsHistory(

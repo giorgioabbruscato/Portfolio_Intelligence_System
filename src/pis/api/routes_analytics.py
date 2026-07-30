@@ -6,12 +6,13 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
 from pis.agents.analytics.agent import AnalyticsAgent
-from pis.api.deps import get_current_user, get_db_session, require_portfolio
+from pis.agents.analytics.metrics import EmptySeriesError, MissingFxRateError
+from pis.api.deps import get_current_user, get_db_session, require_api_key, require_portfolio
 from pis.models.metrics_snapshot import MetricsSnapshot
 from pis.models.portfolio import Portfolio
 from pis.models.user import User
@@ -89,7 +90,11 @@ def _history_series(snapshots: list[MetricsSnapshot]) -> dict[str, list[dict[str
     }
 
 
-@router.get("/metrics/{portfolio_id}/history", response_model=MetricsHistoryOut)
+@router.get(
+    "/metrics/{portfolio_id}/history",
+    response_model=MetricsHistoryOut,
+    dependencies=[Depends(require_api_key)],
+)
 def get_metrics_history(
     portfolio_id: str,
     session: Annotated[Session, Depends(get_db_session)],
@@ -119,19 +124,48 @@ def get_metrics_history(
     )
 
 
-@router.get("/metrics/{portfolio_id}", response_model=MetricsOut)
+@router.post(
+    "/metrics/{portfolio_id}/compute",
+    response_model=MetricsOut,
+    dependencies=[Depends(require_api_key)],
+)
+def compute_metrics(
+    portfolio_id: str,
+    session: Annotated[Session, Depends(get_db_session)],
+    agent: Annotated[AnalyticsAgent, Depends(get_analytics_agent)],
+    user: Annotated[User | None, Depends(get_current_user)],
+) -> MetricsOut:
+    """Recompute and persist a metrics snapshot (Python/Analytics only; no holdings mutate).
+
+    Side-effecting write — requires ``X-API-Key`` when ``PIS_API_KEY`` is set.
+    Prefer this over the former ``GET …?compute=true`` side effect.
+    """
+    portfolio = require_portfolio(session, portfolio_id, owner=user)
+    try:
+        snapshot = agent.compute_and_persist(portfolio_id)
+    except (MissingFxRateError, EmptySeriesError) as exc:
+        # Domain failures (missing FX, empty/short series, absent benchmark) → 422, not 500.
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=str(exc),
+        ) from exc
+    return _metrics_out(snapshot, portfolio)
+
+
+@router.get(
+    "/metrics/{portfolio_id}",
+    response_model=MetricsOut,
+    dependencies=[Depends(require_api_key)],
+)
 def get_metrics(
     portfolio_id: str,
     session: Annotated[Session, Depends(get_db_session)],
     agent: Annotated[AnalyticsAgent, Depends(get_analytics_agent)],
     user: Annotated[User | None, Depends(get_current_user)],
-    compute: bool = Query(default=False, description="Recompute and persist before return"),
 ) -> MetricsOut:
+    """Read the latest metrics snapshot (read-only; use POST …/compute to recompute)."""
     portfolio = require_portfolio(session, portfolio_id, owner=user)
-    if compute:
-        snapshot = agent.compute_and_persist(portfolio_id)
-    else:
-        snapshot = agent.latest_snapshot(portfolio_id)
-        if snapshot is None:
-            raise HTTPException(status_code=404, detail="metrics snapshot not found")
+    snapshot = agent.latest_snapshot(portfolio_id)
+    if snapshot is None:
+        raise HTTPException(status_code=404, detail="metrics snapshot not found")
     return _metrics_out(snapshot, portfolio)

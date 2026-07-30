@@ -11,7 +11,7 @@ import {
   upsertHolding,
 } from './holdings'
 import { createJournalEntry, searchJournal } from './journal'
-import { getMetrics, getMetricsHistory } from './metrics'
+import { getMetrics, getMetricsHistory, computeMetrics } from './metrics'
 import { listPortfolios } from './portfolios'
 import type {
   AdviseResponse,
@@ -169,12 +169,37 @@ describe('api client fetch wrapper', () => {
       fetch: fetchMock as unknown as typeof fetch,
     })
 
-    const result = await getMetrics('default', { compute: true }, client)
+    const result = await getMetrics('default', client)
 
     expect(result.sharpe).toBe(1.2)
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit]
-    expect(url).toBe('http://api.test/analytics/metrics/default?compute=true')
+    expect(url).toBe('http://api.test/analytics/metrics/default')
     expect(init.method).toBe('GET')
+  })
+
+  it('computeMetrics POSTs compute path', async () => {
+    const metrics = {
+      time: '2024-01-01T00:00:00Z',
+      portfolio_id: 'default',
+      sharpe: 1.2,
+      drawdown: -0.1,
+      exposures_json: { AAPL: 1 },
+      cash_balance: 0,
+      base_currency: 'USD',
+      benchmark_ticker: null,
+    }
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse(metrics))
+    const client = createApiClient({
+      baseUrl: 'http://api.test',
+      fetch: fetchMock as unknown as typeof fetch,
+    })
+
+    const result = await computeMetrics('default', client)
+
+    expect(result.sharpe).toBe(1.2)
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit]
+    expect(url).toBe('http://api.test/analytics/metrics/default/compute')
+    expect(init.method).toBe('POST')
   })
 
   it('getMetricsHistory GETs history path with optional range', async () => {

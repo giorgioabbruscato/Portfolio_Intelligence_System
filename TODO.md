@@ -7,8 +7,10 @@ Stack UI: React + TypeScript (Vite SPA in `frontend/`), design system `DESIGN.md
 
 Sezioni **0–11**: MVP + usabilità + multi-portfolio + hardening (completate; dashboard Jinja MVP legacy da deprecare in §17).  
 Sezioni **12–16**: feature product chiuse (portfolio entity, analytics depth, cash/FX/benchmark, decision lifecycle, …). Nessun task di esecuzione ordini/trade automatici; Advisor e decisioni restano proposta/memoria only.  
-Sezione **17**: Product UI (React SPA) — aperta.  
-Sezioni **24+**: documentazione di sistema (§24) poi feature rimanenti (§25–§30; ex §18–§23), poi **§31 Documentazione end-user**. **Obbligo documentazione (§24+):** ogni task checklist deve aggiornare i docs rilevanti (`docs/architecture.md`, `docs/schema.md`, `docs/api.md`, `docs/agents.md`, `docs/configuration.md`, `docs/user-guide.md`, `README.md` / `README_SETUP.md`, `.env.example` se nuovi knobs) e la **Verifica** deve includere l’allineamento docs. **Da §27 in poi:** ogni item che cambia UX/UI/API usabile dall’utente deve aggiornare anche la guida end-user (`docs/user-guide.md`); se il file non esiste ancora, creare/estendere la sezione pertinente nell’item stesso. Non marcare `- [x]` se il codice cambia comportamento/API/schema/config (o superficie utente) senza docs aggiornati.
+Sezione **17**: Product UI (React SPA) — chiusa.  
+Sezioni **24–31**: documentazione di sistema (§24), feature (§25–§30), **§31 Documentazione end-user** — chiuse.  
+Sezione **32**: Security & quality hardening (post-audit/review) — aperta.  
+Sezioni **24+**: **Obbligo documentazione (§24+):** ogni task checklist deve aggiornare i docs rilevanti (`docs/architecture.md`, `docs/schema.md`, `docs/api.md`, `docs/agents.md`, `docs/configuration.md`, `docs/user-guide.md`, `README.md` / `README_SETUP.md`, `.env.example` se nuovi knobs) e la **Verifica** deve includere l’allineamento docs. **Da §27 in poi:** ogni item che cambia UX/UI/API usabile dall’utente deve aggiornare anche la guida end-user (`docs/user-guide.md`); se il file non esiste ancora, creare/estendere la sezione pertinente nell’item stesso. Non marcare `- [x]` se il codice cambia comportamento/API/schema/config (o superficie utente) senza docs aggiornati.
 
 ---
 
@@ -614,3 +616,67 @@ Se un item §27–§30 è stato implementato prima di questa sezione, la guida d
   - Verifica: hub e README linkano `docs/user-guide.md`; nessun orphan
 - [x] DoD §31: un utente senza codice capisce come usare la SPA e il flusso HITL; nessun path trade automatico nella guida
   - Verifica: item 1–6 sopra `- [x]`; grep guida senza `execute_trade` / auto-trade come feature
+
+---
+
+## 32. Security & quality hardening
+
+Obiettivo: chiudere gap di authz multi-utente e hardening ops emersi da audit/code review; nessun path di trade automatico. CRUD holdings diretti restano edit manuale documentato (non rewrite HITL).  
+**Docs obbligatori:** ogni task aggiorna `docs/api.md`, `docs/configuration.md`, `docs/deploy.md`, `docs/architecture.md`, `docs/user-guide.md` dove cambia auth/superficie (e `.env.example` se nuovi knobs).
+
+### 32.1 Authz & multi-user isolation
+
+- [x] CSV import: ownership check (`require_portfolio` o equivalente) per **ogni** `portfolio_id` di riga, non solo il default query — `src/pis/services/holdings_import.py` + `routes_portfolio.py`
+  - Verifica: test multi-user A apply CSV con row su portfolio di B → error/skip e nessun write; docs api allineati
+- [x] Journal create/patch: `require_portfolio` / ownership su `portfolio_id` in create e su entry→portfolio in patch outcome — `routes_journal.py`
+  - Verifica: user A non crea/patch entry di B → 404/403; docs api + user-guide auth
+- [x] Journal search: `require_api_key` quando `PIS_API_KEY` set; filtrare per portfolio owned (+ opz. `portfolio_id`) — `routes_journal.py` + `JournalAgent.search_similar`
+  - Verifica: senza key → 401 se gate on; search non restituisce row di altri owner; docs api
+- [x] Decisions list: in multi-user richiedere `portfolio_id` o limitare ai portfolio owned — `routes_decisions.py`
+  - Verifica: list senza scope non espone tutti i journal; test isolation A/B; docs api
+- [x] Sensitive GETs (holdings, export, metrics, journal, alerts) dietro `require_api_key` quando `PIS_API_KEY` set; `/health` e static SPA restano pubblici — `deps.py` + `routes_*`
+  - Verifica: matrice test GET protetto senza key → 401; `/health` 200; docs api + user-guide
+- [x] Fail-closed prod: rifiutare metodi mutanti (o refuse start) se `PIS_API_KEY` vuoto salvo flag esplicito open-API; knobs in `config.py` / `.env.example` + `docs/deploy.md` / configuration
+  - Verifica: setting documentato; path test/dev con flag o key vuota ancora verde; docs allineati
+
+### 32.2 API surface hardening
+
+- [x] Metrics recompute: spostare da GET unauthenticated — `POST .../compute` **oppure** gate `compute=true` con `require_api_key` — `routes_analytics.py`
+  - Verifica: senza key, compute non persiste snapshot; docs api
+- [x] Map errori dominio Analytics (`MissingFxRateError`, `EmptySeriesError`, …) → HTTP 422 su routes metrics/compute — `routes_analytics.py`
+  - Verifica: FX assente / serie vuota → 422 non 500; docs api se status documentati
+- [x] Security headers middleware: CSP, `X-Content-Type-Options`, `Referrer-Policy`, `X-Frame-Options` / `frame-ancestors` — `main.py`
+  - Verifica: headers presenti su `/health` o `/app`; nota in `docs/deploy.md`
+- [ ] CORS: allowlist esplicita di methods/headers (origins da settings invariati) — `main.py`
+  - Verifica: OPTIONS Vite ok; nessun `allow_methods=["*"]` / `allow_headers=["*"]`; docs configuration
+- [ ] `.gitignore`: aggiungere `*.pem`, `*.key`, `credentials.json`, `frontend/.env`
+  - Verifica: pattern presenti; `.env` ancora ignorato
+- [ ] Rate-limit bucket id = hash della API key (non plaintext) — `rate_limit.py`
+  - Verifica: unit test bucket = digest; comportamento 429 invariato; nota security in docs se serve
+- [ ] Sanitize `Content-Disposition` filename export (charset sicuro su `portfolio_id`) — `routes_export.py`
+  - Verifica: id con caratteri strani → filename safe; test export
+- [ ] SMTP notifier: fail closed se STARTTLS fallisce (salvo flag insecure esplicito) — `notifier.py` + config/docs
+  - Verifica: mock STARTTLS fail → nessun send cleartext; knob in `.env.example` / configuration
+- [ ] Webhook URL allowlist: solo `https` + block private/link-local — `notifier.py`
+  - Verifica: http / IP privato rifiutati; docs configuration
+- [ ] Disabilitare o proteggere OpenAPI `/docs` e `/redoc` in profilo production — `main.py` + settings
+  - Verifica: prod setting → docs 404 o auth; documentato in deploy/configuration
+
+### 32.3 Correctness & quality
+
+- [ ] Harden Advisor JSON parse (JSON mode / strip fence + `ValidationError` → 422/502) — `advisor/agent.py`
+  - Verifica: testo LLM malformato → status controllato non 500; docs agents se comportamento cambia
+- [ ] Post-validate Advisor `metric_references` contro metriche Analytics in context — schema + agent
+  - Verifica: numeri inventati droppati o flaggati; test; nota filosofia in docs/agents
+- [ ] `search_similar(..., portfolio_id=)` per API journal e context Advisor — journal agent + `advisor/context.py`
+  - Verifica: prompt Advisor solo decisioni stesso portfolio; test isolation
+- [ ] Batch load `MarketPrice` in Analytics (`asset_id IN (...)`) — `analytics/agent.py`
+  - Verifica: una query per N holdings; golden metrics invariati
+- [ ] Pagination / `limit` default su decisions list, metrics history, alert events
+  - Verifica: cap di default; overflow richiede offset/page; docs api
+- [ ] Confirm/reject holdings fingerprint scoped al `portfolio_id` (come AlertEvaluator) — `routes_decisions.py`
+  - Verifica: fingerprint non scans all holdings; test HITL invariato
+- [ ] Guard zero market-value prima di dividere per `weights.sum()` — `analytics/agent.py`
+  - Verifica: MV zero → errore tipizzato / 422, non `ZeroDivisionError`
+- [ ] `broker_provider` non supportato → errore esplicito 4xx (non fake vuoto silenzioso) — `routes_brokers.py`
+  - Verifica: provider sconosciuto → 4xx + messaggio; docs api / agents / user-guide

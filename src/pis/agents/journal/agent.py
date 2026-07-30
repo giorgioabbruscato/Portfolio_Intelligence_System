@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from datetime import date
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from pis.agents.journal.embeddings import EmbeddingProvider, FakeEmbeddingProvider
@@ -61,18 +62,39 @@ class JournalAgent:
         self,
         *,
         portfolio_id: str | None = None,
+        portfolio_ids: Sequence[str] | None = None,
+        include_unscoped: bool = False,
         status: DecisionStatus | None = None,
         start: date | None = None,
         end: date | None = None,
     ) -> list[JournalEntry]:
         """Return journal entries newest-first (``date`` desc, then ``id`` desc).
 
-        Optional filters: ``portfolio_id``, ``status``, inclusive ``start``/``end``
-        on ``date``. Does not mutate holdings.
+        Optional filters: ``portfolio_id`` / ``portfolio_ids`` (+ ``include_unscoped``),
+        ``status``, inclusive ``start``/``end`` on ``date``. Does not mutate holdings.
         """
+        if portfolio_id is not None and portfolio_ids is not None:
+            raise ValueError("pass portfolio_id or portfolio_ids, not both")
         stmt = select(JournalEntry)
         if portfolio_id is not None:
             stmt = stmt.where(JournalEntry.portfolio_id == portfolio_id)
+        elif portfolio_ids is not None:
+            ids = list(portfolio_ids)
+            if include_unscoped:
+                if ids:
+                    stmt = stmt.where(
+                        or_(
+                            JournalEntry.portfolio_id.in_(ids),
+                            JournalEntry.portfolio_id.is_(None),
+                        )
+                    )
+                else:
+                    stmt = stmt.where(JournalEntry.portfolio_id.is_(None))
+            elif ids:
+                stmt = stmt.where(JournalEntry.portfolio_id.in_(ids))
+            else:
+                # Empty allow-list and no unscoped → no rows.
+                stmt = stmt.where(JournalEntry.id.is_(None))
         if status is not None:
             stmt = stmt.where(JournalEntry.status == status)
         if start is not None:
@@ -82,18 +104,53 @@ class JournalAgent:
         stmt = stmt.order_by(JournalEntry.date.desc(), JournalEntry.id.desc())
         return list(self._session.scalars(stmt).all())
 
-    def search_similar(self, query_text: str, top_k: int = 5) -> list[JournalEntry]:
-        """Return the ``top_k`` journal entries closest to ``query_text`` (cosine)."""
+    def search_similar(
+        self,
+        query_text: str,
+        top_k: int = 5,
+        *,
+        portfolio_id: str | None = None,
+        portfolio_ids: Sequence[str] | None = None,
+        include_unscoped: bool = False,
+    ) -> list[JournalEntry]:
+        """Return the ``top_k`` journal entries closest to ``query_text`` (cosine).
+
+        Optional portfolio scope (API multi-user / single-portfolio filter):
+
+        - ``portfolio_id`` — only that portfolio
+        - ``portfolio_ids`` — entries whose ``portfolio_id`` is in the set
+        - ``include_unscoped`` — also include rows with ``portfolio_id IS NULL``
+          (legacy entries without a book). Ignored when ``portfolio_id`` is set.
+        """
         if top_k < 1:
             raise ValueError("top_k must be >= 1")
+        if portfolio_id is not None and portfolio_ids is not None:
+            raise ValueError("pass portfolio_id or portfolio_ids, not both")
         query_embedding = self._embeddings.embed(query_text)
-        return list(
-            self._session.scalars(
-                select(JournalEntry)
-                .order_by(JournalEntry.embedding.cosine_distance(query_embedding))
-                .limit(top_k)
-            ).all()
-        )
+        stmt = select(JournalEntry)
+        if portfolio_id is not None:
+            stmt = stmt.where(JournalEntry.portfolio_id == portfolio_id)
+        elif portfolio_ids is not None:
+            ids = list(portfolio_ids)
+            if include_unscoped:
+                if ids:
+                    stmt = stmt.where(
+                        or_(
+                            JournalEntry.portfolio_id.in_(ids),
+                            JournalEntry.portfolio_id.is_(None),
+                        )
+                    )
+                else:
+                    stmt = stmt.where(JournalEntry.portfolio_id.is_(None))
+            elif ids:
+                stmt = stmt.where(JournalEntry.portfolio_id.in_(ids))
+            else:
+                # Empty allow-list and no unscoped → no rows.
+                stmt = stmt.where(JournalEntry.id.is_(None))
+        stmt = stmt.order_by(
+            JournalEntry.embedding.cosine_distance(query_embedding)
+        ).limit(top_k)
+        return list(self._session.scalars(stmt).all())
 
     def update_outcome(
         self,

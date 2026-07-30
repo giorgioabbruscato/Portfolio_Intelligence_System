@@ -104,6 +104,8 @@ Compute portfolio risk/return metrics in Python (Pandas/NumPy) and persist `metr
 
 Reads holdings + `market_prices` (and related portfolio context used by the API/analytics path). `AlertEvaluator` reads `alert_rules` + latest/`provided` `metrics_snapshot` (+ `portfolios.cash_balance` for `cash_min`); writes `alert_events` when a threshold matches; then may notify via injected/`get_alert_notifier()` (`stub` default = persist only; `log` / `webhook` / `email` — see [`configuration.md`](configuration.md)). Does **not** mutate `holdings`. **Notify, don’t trade** — no orders, no auto-rebalance. Code defaults such as `DEFAULT_ROLLING_WINDOW` and metric knobs are documented in [`configuration.md`](configuration.md) (not env).
 
+Typed domain errors from `metrics.py` (`MissingFxRateError`, `EmptySeriesError`, `BenchmarkAbsentError`) propagate from `compute_and_persist` when FX/series inputs cannot support a compute. HTTP `POST /analytics/metrics/{id}/compute` maps those to **422** (see [`api.md`](api.md)); they are not silent nulls on the write path.
+
 ### Exposures (`exposures_json`, §27)
 
 `compute_exposures` / `AnalyticsAgent.compute_and_persist` persist:
@@ -188,7 +190,7 @@ Vector memory for decisions: embed text, store/search/list entries, update outco
 |-----------|--------|-------------------|
 | `save_entry` | decision, reasoning_text, optional outcome/status/`proposal_json`/`portfolio_id` | Inserts `journal_entries` with embedding |
 | `list_entries` | optional portfolio/status/date filters | Newest-first list (read-only) |
-| `search_similar` | `query_text`, `top_k` | Cosine nearest neighbors via PGVector |
+| `search_similar` | `query_text`, `top_k`, optional `portfolio_id` / `portfolio_ids` (+ `include_unscoped`) | Cosine nearest neighbors via PGVector; API search scopes by owned portfolios when multi-user |
 | `update_outcome` | `entry_id`, `outcome_json` | Updates outcome; sets status toward `outcome_recorded` |
 
 Confirm / reject API routes (`POST /decisions/confirm`, `POST /decisions/reject`) call Journal save with `accepted` / `rejected` and assert holdings fingerprints unchanged.

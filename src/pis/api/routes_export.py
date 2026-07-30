@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session, joinedload
 
 from pis.agents.analytics.agent import AnalyticsAgent
 from pis.agents.journal.agent import JournalAgent
-from pis.api.deps import get_current_user, get_db_session, require_portfolio
+from pis.api.deps import get_current_user, get_db_session, require_api_key, require_portfolio
 from pis.models.user import User
 from pis.api.routes_analytics import get_analytics_agent
 from pis.api.routes_journal import get_journal_agent
@@ -39,7 +39,7 @@ def _csv_response(body: str, filename: str) -> Response:
     )
 
 
-@router.get("/holdings")
+@router.get("/holdings", dependencies=[Depends(require_api_key)])
 def export_holdings(
     session: Annotated[Session, Depends(get_db_session)],
     user: Annotated[User | None, Depends(get_current_user)],
@@ -86,7 +86,7 @@ def export_holdings(
     )
 
 
-@router.get("/metrics/history")
+@router.get("/metrics/history", dependencies=[Depends(require_api_key)])
 def export_metrics_history(
     session: Annotated[Session, Depends(get_db_session)],
     agent: Annotated[AnalyticsAgent, Depends(get_analytics_agent)],
@@ -138,7 +138,7 @@ def export_metrics_history(
     )
 
 
-@router.get("/journal")
+@router.get("/journal", dependencies=[Depends(require_api_key)])
 def export_journal(
     session: Annotated[Session, Depends(get_db_session)],
     agent: Annotated[JournalAgent, Depends(get_journal_agent)],

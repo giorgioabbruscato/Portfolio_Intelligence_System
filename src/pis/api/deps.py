@@ -9,7 +9,7 @@ from fastapi import Depends, Header, HTTPException, Request, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
-from pis.config import Settings, get_settings
+from pis.config import Settings, get_settings, open_api_allowed
 from pis.db.engine import create_session_factory
 from pis.models.portfolio import Portfolio
 from pis.models.user import User, hash_api_key
@@ -78,17 +78,30 @@ def require_api_key(
     session: Session = Depends(get_db_session),
     x_api_key: str | None = Header(default=None, alias=API_KEY_HEADER),
 ) -> None:
-    """Enforce ``X-API-Key`` on write/advise/confirm/import when ``PIS_API_KEY`` is set.
+    """Enforce ``X-API-Key`` when ``PIS_API_KEY`` is set.
 
-    When ``pis_api_key`` is empty/unset, the global gate is off (local/dev/tests).
-    When set, the header must match the global key. If ``pis_multi_user`` is on,
-    a key that resolves to a ``User`` via ``users.api_key_hash`` is also accepted.
+    Covers write/advise/confirm/import and sensitive GETs (holdings, export,
+    metrics, journal search, alerts). When ``pis_api_key`` is empty/unset, the
+    global gate is off for local/dev/tests. In ``PIS_ENV=production`` with an
+    empty key and ``PIS_ALLOW_OPEN_API`` false, gated routes fail closed
+    (503) — ``create_app`` also refuses to start in that case.
+    When the key is set, the header must match the global key. If
+    ``pis_multi_user`` is on, a key that resolves to a ``User`` via
+    ``users.api_key_hash`` is also accepted.
     ``GET /health`` and SPA static mounts must not depend on this.
     """
     settings = _app_settings(request)
     expected = (settings.pis_api_key or "").strip()
     if not expected:
-        return
+        if open_api_allowed(settings):
+            return
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=(
+                "API auth misconfigured: PIS_ENV=production requires a "
+                "non-empty PIS_API_KEY (or PIS_ALLOW_OPEN_API=true)"
+            ),
+        )
     provided = (x_api_key or "").strip()
     if not provided:
         raise HTTPException(

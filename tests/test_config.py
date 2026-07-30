@@ -64,6 +64,30 @@ def test_settings_pis_api_key_default_none(monkeypatch: pytest.MonkeyPatch) -> N
     assert settings.pis_api_key is None
 
 
+def test_settings_pis_env_defaults_development(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("DATABASE_URL", "postgresql+psycopg2://u:p@localhost/db")
+    monkeypatch.delenv("PIS_ENV", raising=False)
+    monkeypatch.delenv("PIS_ALLOW_OPEN_API", raising=False)
+
+    settings = Settings(_env_file=None)
+
+    assert settings.pis_env == "development"
+    assert settings.pis_allow_open_api is False
+
+
+def test_settings_pis_env_and_allow_open_api_from_env(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("DATABASE_URL", "postgresql+psycopg2://u:p@localhost/db")
+    monkeypatch.setenv("PIS_ENV", "production")
+    monkeypatch.setenv("PIS_ALLOW_OPEN_API", "true")
+
+    settings = Settings(_env_file=None)
+
+    assert settings.pis_env == "production"
+    assert settings.pis_allow_open_api is True
+
+
 def test_settings_pis_multi_user_default_false(monkeypatch: pytest.MonkeyPatch) -> None:
     """§28 retrocompat: single-tenant is the safe default."""
     monkeypatch.setenv("DATABASE_URL", "postgresql+psycopg2://u:p@localhost/db")

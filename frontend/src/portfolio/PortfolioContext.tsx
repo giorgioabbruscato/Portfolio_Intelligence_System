@@ -118,7 +118,7 @@ export function PortfolioProvider({
       const nextHoldings = await listHoldings(portfolioId, client)
       let nextMetrics: MetricsOut | null = null
       try {
-        nextMetrics = await getMetrics(portfolioId, {}, client)
+        nextMetrics = await getMetrics(portfolioId, client)
       } catch (error) {
         // Empty portfolio / no snapshot yet is expected (404).
         if (!(error instanceof ApiError && error.status === 404)) {

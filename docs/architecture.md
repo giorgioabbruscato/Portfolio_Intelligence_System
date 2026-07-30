@@ -98,21 +98,22 @@ The architecture is realizable via FastAPI without automatic trade execution. Re
 | Holdings / assets (§12, §27) | CRUD under `/assets`, `/holdings` (incl. upsert) | Explicit user writes only; asset types `ETF`/`STOCK`/`BOND`/`CRYPTO`/`CASH`; FK to portfolio |
 | Fetch prices | `POST /market/fetch` | Upserts asset + OHLCV only |
 | FX / benchmark (§14) | MarketAgent FX + `fetch_benchmark_for_portfolio` (used by analytics path; portfolio fields via PATCH) | FX rates and benchmark bars support conversion / beta; **no** trade |
-| Metrics (latest) | `GET /analytics/metrics/{portfolio_id}` | Reads or recomputes (`?compute=true`) `metrics_snapshot` (Python); response includes cash / base_currency / benchmark |
+| Metrics (latest) | `GET /analytics/metrics/{portfolio_id}` | Reads latest `metrics_snapshot` (Python); response includes cash / base_currency / benchmark |
+| Metrics (recompute) | `POST /analytics/metrics/{portfolio_id}/compute` | Compute+persist snapshot (Python; **not** holdings); requires API key when gate on |
 | Metrics history (§13) | `GET /analytics/metrics/{portfolio_id}/history` | Time-ordered snapshots + chart `series` (sharpe, drawdown, hhi, beta); extended fields when persisted |
 | News / fundamentals (§16) | `POST /market/news/fetch` (+ fundamentals storage/context) | Persist headlines/fundamentals for Advisor **text** context; Market **no LLM**; numbers stay Analytics |
 | Advise | `POST /advisor/advise` | Returns `AdvisorProposal`; may persist journal `proposed`; **does not** change holdings |
 | Accept (HITL, §15) | `POST /decisions/confirm` | Journal `accepted`; **does not** change holding quantities |
 | Reject (HITL, §15) | `POST /decisions/reject` | Journal `rejected`; **does not** change holding quantities |
 | Outcome (§15) | `PATCH /journal/entries/{id}/outcome` | Updates `outcome_json` / lifecycle toward `outcome_recorded`; **does not** change holdings |
-| Timeline (§15) | `GET /decisions` | List journal decisions (filters: portfolio, status, date); read-only |
+| Timeline (§15) | `GET /decisions` | List journal decisions (filters: portfolio, status, date); multi-user ownership-scoped; read-only |
 | CSV import (§26) | `POST /holdings/import` | `dry_run=true` (default) report only; `dry_run=false` upserts holdings (**HITL apply**); **no** orders |
 | Export (§26) | `GET /export/holdings`, `/export/metrics/history`, `/export/journal` | Read-only export JSON/CSV; **never** mutates |
 | Alerts (§25) | `GET/POST /alerts/rules`, `GET /alerts/events` | Portfolio-scoped notify thresholds + breach events; **no** trade / holdings mutation |
 | Auth / ownership (§28) | `X-API-Key` + optional multi-user ownership | Gates write/advise; scopes portfolios; **no** trade path |
 | Broker sync preview (§29) | `POST /brokers/sync/preview` | Diff broker vs holdings; report only; **no** DB mutate / orders |
 | Broker sync confirm (§29) | `POST /brokers/sync/confirm` | Apply upsert/delete holdings (HITL); **never** place orders |
-| Recall | `GET /journal/search` | Vector similarity over past decisions |
+| Recall | `GET /journal/search` | Vector similarity over past decisions; API-key gated when configured; multi-user ownership-scoped |
 | Health | `GET /health` | DB readiness; no auth required for liveness |
 | UI entry (§17) | `GET /dashboard` → `302` `/app/` | React SPA product UI (Overview/Holdings/Metrics/Journal/Decisions/Alerts); **no** trade CTA |
 
@@ -127,9 +128,11 @@ Optional: when `PIS_API_KEY` is set, write/advise/confirm routes require `X-API-
 - **Prod**: optional same-origin mount of `frontend/dist` at `/app` when `SERVE_FRONTEND` is enabled (`pis.api.spa`). API JSON routes and `/health` stay outside that mount.
 - **Legacy**: the Jinja MVP dashboard template is removed. `GET /dashboard` only redirects (`302`) to `/app/`. Do not add new Jinja surfaces.
 
-## Deploy / operability (§30)
+## Deploy / operability (§30 / §32)
 
 Beyond local laptop use, operators follow [`docs/deploy.md`](deploy.md): Compose DB health, Alembic migrations, `PIS_API_KEY`, LLM/embeddings provider choice, reverse proxy in front of uvicorn, backups, and the same HITL **no trade** boundary. DB bootstrap and dump/restore remain in [`README_SETUP.md`](../README_SETUP.md).
+
+The API always attaches browser security headers (`SecurityHeadersMiddleware` in `pis.api.security_headers`, wired from `pis.api.main`): CSP with `frame-ancestors 'none'`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, and `X-Frame-Options: DENY` on every response including `/health` and the SPA.
 
 ## Feature workflow
 

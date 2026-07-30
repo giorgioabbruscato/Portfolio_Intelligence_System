@@ -19,6 +19,7 @@ def test_api_routes_have_no_trade_execution_endpoints() -> None:
     required = {
         "/market/fetch",
         "/analytics/metrics/{portfolio_id}",
+        "/analytics/metrics/{portfolio_id}/compute",
         "/advisor/advise",
         "/decisions",
         "/decisions/confirm",

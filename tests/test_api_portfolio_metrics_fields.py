@@ -105,10 +105,7 @@ def test_patch_portfolio_metrics_reflect_cash_benchmark_base_currency() -> None:
         mock_agent.latest_snapshot.return_value = snapshot
         app.dependency_overrides[get_analytics_agent] = lambda: mock_agent
         try:
-            metrics = client.get(
-                "/analytics/metrics/alpha",
-                params={"compute": "true"},
-            )
+            metrics = client.post("/analytics/metrics/alpha/compute")
         finally:
             app.dependency_overrides.pop(get_analytics_agent, None)
 

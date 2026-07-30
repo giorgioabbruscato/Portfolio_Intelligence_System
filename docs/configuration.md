@@ -32,7 +32,9 @@ Complete mapping of knobs consumed by `Settings` / the FastAPI app. Defaults mat
 | `EMBEDDING_PROVIDER` | `embedding_provider` | `fake` | `fake` = local deterministic vectors; `openai` = remote (needs key) |
 | `LLM_PROVIDER` | `llm_provider` | `stub` | `stub` = static JSON Advisor; `openai` = chat model (needs key) |
 | `LLM_MODEL` | `llm_model` | `gpt-4o-mini` | Chat model id when `LLM_PROVIDER=openai` |
-| `PIS_API_KEY` | `pis_api_key` | unset / empty | When set, write/advise/confirm/import (Auth=yes) require `X-API-Key`. With `PIS_MULTI_USER=false` (default), only the global key is accepted. With multi-user on, a per-user key matching `users.api_key_hash` also works. Empty = gate off (local/dev). `/health` and SPA static stay public |
+| `PIS_API_KEY` | `pis_api_key` | unset / empty | When set, Auth=yes routes (writes/advise/confirm/import **and** sensitive GETs: holdings, export, metrics, journal search, alerts) require `X-API-Key`. With `PIS_MULTI_USER=false` (default), only the global key is accepted. With multi-user on, a per-user key matching `users.api_key_hash` also works. Empty = gate off in development. `/health` and SPA static stay public |
+| `PIS_ENV` | `pis_env` | `development` | Runtime profile. `development` (default) allows empty `PIS_API_KEY` (laptop/tests). `production` / `prod` = fail-closed: refuse start + gated routes reject when the key is empty unless `PIS_ALLOW_OPEN_API=true` |
+| `PIS_ALLOW_OPEN_API` | `pis_allow_open_api` | `false` | Explicit open-API escape hatch for production with an empty key. Default `false`. Never leave `true` on a shared host. Local/dev does not need this flag |
 | `PIS_MULTI_USER` | `pis_multi_user` | `false` | **Toggle:** `false` = single-tenant retrocompat (global `PIS_API_KEY` only; no ownership scoping). `true` = enable per-user keys + portfolio ownership isolation |
 | `CORS_ORIGINS` | `cors_origins` | `http://127.0.0.1:5173,http://localhost:5173` | Comma-separated browser origins for the Vite SPA |
 | `SERVE_FRONTEND` | `serve_frontend` | `true` | When true and dist has `index.html`, mount SPA at `/app` |
@@ -159,7 +161,7 @@ Analytics defaults are function/constructor arguments — change the call site o
 - Keep [`.env.example`](../.env.example) and [`frontend/.env.example`](../frontend/.env.example) as **placeholders only**.
 - Prefer empty `OPENAI_API_KEY` / `PIS_API_KEY` / `VITE_PIS_API_KEY` / `BROKER_API_KEY` / `BROKER_API_SECRET` in templates.
 - Do not commit `.env` or `frontend/.env` (gitignored).
-- Auth: empty `PIS_API_KEY` = open local mode; set a strong key only in the local env when enabling `X-API-Key`. Leave `PIS_MULTI_USER=false` unless you need per-user ownership.
+- Auth: empty `PIS_API_KEY` + `PIS_ENV=development` (default) = open local mode; set a strong key when enabling `X-API-Key`. For shared hosts set `PIS_ENV=production` and a non-empty `PIS_API_KEY` (or explicit `PIS_ALLOW_OPEN_API=true` — not recommended). Leave `PIS_MULTI_USER=false` unless you need per-user ownership.
 - Rate limit: leave `RATE_LIMIT_REQUESTS=0` for local/tests; set a positive limit in production so write/advise bursts return **429** (health stays unlimited).
 - Broker sync: leave `BROKER_PROVIDER=fake` and credential knobs empty locally unless wiring a future live reader; credentials only via `.env` / `Settings` — never hardcoded. Sync is HITL preview → confirm only (no order placement).
 

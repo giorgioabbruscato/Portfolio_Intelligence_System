@@ -54,7 +54,11 @@ class AlertEventOut(BaseModel):
     details_json: dict[str, Any] | None = None
 
 
-@router.get("/rules", response_model=list[AlertRuleOut])
+@router.get(
+    "/rules",
+    response_model=list[AlertRuleOut],
+    dependencies=[Depends(require_api_key)],
+)
 def list_alert_rules(
     session: Annotated[Session, Depends(get_db_session)],
     user: Annotated[User | None, Depends(get_current_user)],
@@ -102,7 +106,11 @@ def create_alert_rule(
     return rule
 
 
-@router.get("/events", response_model=list[AlertEventOut])
+@router.get(
+    "/events",
+    response_model=list[AlertEventOut],
+    dependencies=[Depends(require_api_key)],
+)
 def list_alert_events(
     session: Annotated[Session, Depends(get_db_session)],
     user: Annotated[User | None, Depends(get_current_user)],

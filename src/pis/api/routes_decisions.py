@@ -15,6 +15,7 @@ from pis.api.deps import get_current_user, get_db_session, require_api_key, requ
 from pis.api.routes_journal import JournalEntryOut, get_journal_agent
 from pis.models.enums import DecisionStatus
 from pis.models.holding import Holding
+from pis.models.portfolio import Portfolio
 from pis.models.user import User
 from pis.services.audit import ACTION_CONFIRM, ACTION_REJECT, record_audit
 
@@ -73,7 +74,7 @@ def list_decisions(
         default=None,
         min_length=1,
         max_length=64,
-        description="Filter by portfolio id",
+        description="Filter by portfolio id (ownership-checked when multi-user)",
     ),
     status: DecisionStatus | None = Query(
         default=None,
@@ -90,18 +91,43 @@ def list_decisions(
 ) -> DecisionsListResponse:
     """List journal decisions newest-first; optional portfolio/status/date filters.
 
-    Does not mutate holdings. Alias surface for decision timeline (§15).
+    With a resolved multi-user owner, results are limited to that user's
+    portfolios (and unowned/legacy books); optional ``portfolio_id`` is checked
+    via ``require_portfolio``. Does not mutate holdings (§15 timeline).
     """
-    if portfolio_id is not None:
-        require_portfolio(session, portfolio_id, owner=user)
     if start is not None and end is not None and start > end:
         raise HTTPException(status_code=400, detail="start must be <= end")
-    entries = journal.list_entries(
-        portfolio_id=portfolio_id,
-        status=status,
-        start=start,
-        end=end,
-    )
+    if portfolio_id is not None:
+        require_portfolio(session, portfolio_id, owner=user)
+        entries = journal.list_entries(
+            portfolio_id=portfolio_id,
+            status=status,
+            start=start,
+            end=end,
+        )
+    elif user is not None:
+        visible_ids = list(
+            session.scalars(
+                select(Portfolio.id).where(
+                    (Portfolio.owner_user_id == user.id)
+                    | (Portfolio.owner_user_id.is_(None))
+                )
+            ).all()
+        )
+        entries = journal.list_entries(
+            portfolio_ids=visible_ids,
+            include_unscoped=True,
+            status=status,
+            start=start,
+            end=end,
+        )
+    else:
+        entries = journal.list_entries(
+            portfolio_id=None,
+            status=status,
+            start=start,
+            end=end,
+        )
     return DecisionsListResponse(
         results=[JournalEntryOut.model_validate(e) for e in entries]
     )

@@ -16,6 +16,7 @@ from pis.models.asset import Asset
 from pis.models.enums import AssetType
 from pis.models.holding import DEFAULT_PORTFOLIO_ID, Holding
 from pis.models.portfolio import Portfolio
+from pis.models.user import User
 from pis.services.holdings_csv import (
     HoldingCsvParseResult,
     HoldingCsvRow,
@@ -60,6 +61,13 @@ class HoldingImportResult:
         return sum(1 for r in self.rows if r.status == "error")
 
 
+def _portfolio_accessible(portfolio: Portfolio, owner: User | None) -> bool:
+    """Match ``require_portfolio`` visibility: owned rows scoped to ``owner``."""
+    if owner is None or portfolio.owner_user_id is None:
+        return True
+    return portfolio.owner_user_id == owner.id
+
+
 def import_holdings_csv(
     session: Session,
     source: str | bytes | Sequence[str],
@@ -68,6 +76,7 @@ def import_holdings_csv(
     default_portfolio_id: str = DEFAULT_PORTFOLIO_ID,
     default_asset_type: AssetType = AssetType.STOCK,
     default_currency: str = "USD",
+    owner: User | None = None,
 ) -> HoldingImportResult:
     """Parse CSV and either report planned upserts (dry-run) or apply them.
 
@@ -78,6 +87,10 @@ def import_holdings_csv(
         without writing. When ``False``, upsert assets/holdings and commit.
     default_portfolio_id:
         Used when a CSV row omits portfolio / portfolio_id.
+    owner:
+        When set (multi-user), every row's ``portfolio_id`` must be visible to
+        this user (same rules as ``require_portfolio``). Unauthorized or missing
+        portfolios become row errors and are skipped — no writes for those rows.
     """
     parsed: HoldingCsvParseResult = parse_holdings_csv(
         source,
@@ -102,6 +115,7 @@ def import_holdings_csv(
                 dry_run=dry_run,
                 default_asset_type=default_asset_type,
                 default_currency=default_currency,
+                owner=owner,
             )
         )
 
@@ -118,6 +132,7 @@ def _process_row(
     dry_run: bool,
     default_asset_type: AssetType,
     default_currency: str,
+    owner: User | None = None,
 ) -> HoldingImportRowResult:
     portfolio_id = row.portfolio_id
     if not portfolio_id:
@@ -130,7 +145,8 @@ def _process_row(
             message="portfolio_id is required",
         )
 
-    if session.get(Portfolio, portfolio_id) is None:
+    portfolio = session.get(Portfolio, portfolio_id)
+    if portfolio is None or not _portfolio_accessible(portfolio, owner):
         return HoldingImportRowResult(
             line_number=row.line_number,
             status="error",

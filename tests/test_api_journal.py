@@ -55,6 +55,7 @@ def test_journal_patch_outcome_reflected_in_search() -> None:
         outcome_json=None,
         status="accepted",
         proposal_json=None,
+        portfolio_id=None,
     )
     new_outcome = {"status": "confirmed", "result": "no_trade"}
     updated = SimpleNamespace(
@@ -65,6 +66,7 @@ def test_journal_patch_outcome_reflected_in_search() -> None:
         outcome_json=new_outcome,
         status="outcome_recorded",
         proposal_json=None,
+        portfolio_id=None,
     )
     mock_agent = MagicMock()
     mock_agent.save_entry.return_value = saved
@@ -73,6 +75,16 @@ def test_journal_patch_outcome_reflected_in_search() -> None:
 
     app = create_app(settings=get_settings(), engine=MagicMock())
     app.dependency_overrides[get_journal_agent] = lambda: mock_agent
+
+    mock_session = MagicMock()
+    mock_session.get.return_value = saved
+
+    def _db():
+        yield mock_session
+
+    from pis.api.deps import get_db_session
+
+    app.dependency_overrides[get_db_session] = _db
 
     with TestClient(app) as client:
         create_resp = client.post(
@@ -109,6 +121,16 @@ def test_journal_patch_outcome_missing_id_returns_404() -> None:
     app = create_app(settings=get_settings(), engine=MagicMock())
     app.dependency_overrides[get_journal_agent] = lambda: mock_agent
 
+    mock_session = MagicMock()
+    mock_session.get.return_value = None
+
+    def _db():
+        yield mock_session
+
+    from pis.api.deps import get_db_session
+
+    app.dependency_overrides[get_db_session] = _db
+
     with TestClient(app) as client:
         resp = client.patch(
             "/journal/entries/99999/outcome",
@@ -117,7 +139,7 @@ def test_journal_patch_outcome_missing_id_returns_404() -> None:
 
     assert resp.status_code == 404
     assert resp.json()["detail"] == "journal entry not found"
-    mock_agent.update_outcome.assert_called_once_with(99999, {"status": "confirmed"})
+    mock_agent.update_outcome.assert_not_called()
 
 
 def test_journal_patch_outcome_invalid_body_returns_422() -> None:

@@ -91,11 +91,13 @@ Read-only view of the latest Analytics snapshot and history for the portfolio:
 - Cash / base currency / benchmark echoed from the API
 - History charts from stored snapshots — the SPA **never** recomputes risk numbers in TypeScript
 
-Refresh metrics after holdings or price fetch by relying on the API compute path (operators: `GET /analytics/metrics/{id}`).
+Refresh metrics after holdings or price fetch via `POST /analytics/metrics/{id}/compute` (operators; requires `X-API-Key` when the API key gate is on). If compute cannot finish because FX rates are missing or price/return series are empty, the API returns **HTTP 422** (not a server crash) — fix data (fetch prices / FX / holdings) and retry. The SPA Metrics page is **read-only** display of the latest snapshot.
 
 ### Journal (`/journal`)
 
-Vector **search** over past decision text (`GET /journal/search`). Enter a query to recall similar reasoning. Memory only — no holdings mutation and no trade execution.
+Vector **search** over past decision text (`GET /journal/search`). Enter a query to recall similar reasoning. Memory only — no holdings mutation and no trade execution. When `PIS_API_KEY` is set, search requires `X-API-Key` (same as other gated routes). With **multi-user** on, results stay limited to your portfolios (plus unowned/legacy books); optional `portfolio_id` must be a book you can see.
+
+Creating an entry (`POST /journal/entries`) or recording an **outcome** (`PATCH /journal/entries/{id}/outcome`) never changes holdings. With **multi-user** on, create is ownership-scoped when you pass `portfolio_id`, and outcome patch is scoped to the entry’s portfolio — another user’s book returns **404** (not found).
 
 ### Decisions (`/decisions`)
 
@@ -104,7 +106,7 @@ HITL decision lifecycle for the selected portfolio:
 1. Run **Advise** in the nav → proposal appears here (and on Overview).
 2. **Accept** (`POST /decisions/confirm`) or **Reject** (`POST /decisions/reject`) — journal memory only; **quantities unchanged**.
 3. Optionally record an **outcome** later (`PATCH /journal/entries/{id}/outcome`).
-4. Browse the filterable **timeline** (`GET /decisions`) by status / date.
+4. Browse the filterable **timeline** (`GET /decisions`) by status / date. With **multi-user** on, the list stays limited to your portfolios (plus unowned/legacy books); optional `portfolio_id` must be a book you can see.
 
 There is no execute-trade or order button on this page.
 
@@ -130,7 +132,7 @@ Prerequisites: API + DB up, SPA at `/app/` (or Vite dev). Use the **portfolio sw
 | 1. Portfolio context | **Overview** (`/`) | Confirm **cash**, **base currency**, and optional **benchmark** under *Portfolio context* (values from the portfolio entity / latest metrics — display only in the SPA). Operators set them via `PATCH /portfolios/{id}` (see README curl). | Display only; no trade |
 | 2. Holdings | **Holdings** (`/holdings`) | Add or update positions (CRUD / upsert), or CSV **Preview (dry-run)** then **Confirm apply**. | Explicit write only; dry-run does not mutate |
 | 3. Fetch prices | API / scheduled job (not a SPA button) | Refresh OHLCV with `POST /market/fetch` (README step 3) or `scripts/fetch_prices.py`. Fetch stores prices only. | **No** holdings change; **no** orders |
-| 4. Metrics | **Metrics** (`/metrics`) and Overview *Latest metrics* | Open Metrics to read Sharpe, drawdown, exposures, history, plus echoed **cash / base currency / benchmark**. Numbers come from Analytics (Python) — the browser never recomputes them. Refresh after fetch via the API compute path if needed (`?compute=true` in README). | Read-only |
+| 4. Metrics | **Metrics** (`/metrics`) and Overview *Latest metrics* | Open Metrics to read Sharpe, drawdown, exposures, history, plus echoed **cash / base currency / benchmark**. Numbers come from Analytics (Python) — the browser never recomputes them. Refresh after fetch via `POST /analytics/metrics/{id}/compute` if needed (README). | Read-only display; compute is an explicit API write |
 | 5. Advise | Nav **Advise** CTA | Click **Advise** → a textual proposal appears on Overview (and Decisions). Stub or LLM prose only. | **No** holdings mutation |
 | 6. Accept or reject | **Decisions** (`/decisions`) | From Overview use *Conferma o rifiuta*, or open Decisions. **Conferma** (`accepted`) or **Rifiuta** (`rejected`) — journal memory only. | **No** trades; quantities unchanged |
 | 7. Outcome | **Decisions** | After accept, optionally submit an **outcome** note (`outcome_json`). Still memory only. | **No** holdings mutation |
@@ -186,13 +188,14 @@ Practical guide for when the SPA or API asks for a key. **Placeholders only in t
 
 | Situation | What happens |
 |-----------|----------------|
-| Operator left `PIS_API_KEY` **empty** (typical laptop / Quick start) | Auth gate **off**. SPA and curl work without a key. |
-| Operator set `PIS_API_KEY` (non-empty) | Protected **write / advise / confirm / import / broker sync** calls require header **`X-API-Key`** with that value (or a per-user key when multi-user is on). Missing/wrong key → **HTTP 401**. |
+| Operator left `PIS_API_KEY` **empty** with `PIS_ENV=development` (typical laptop / Quick start) | Auth gate **off**. SPA and curl work without a key. |
+| Operator set `PIS_API_KEY` (non-empty) | Protected **write / advise / confirm / import / broker sync / metrics compute** calls **and** sensitive **GET** reads (holdings, export, metrics, journal search, alerts) require header **`X-API-Key`** with that value (or a per-user key when multi-user is on). Missing/wrong key → **HTTP 401**. |
+| Operator set `PIS_ENV=production` with empty `PIS_API_KEY` | **Fail-closed:** the API **refuses to start** unless `PIS_ALLOW_OPEN_API=true` (operators only — not for shared hosts). End users see the service down until a key is configured. |
 | `PIS_MULTI_USER=true` | Same header; a per-user key can also unlock the gate and scope portfolios to that owner. |
 
-Typical gated actions in the SPA: holdings upsert / remove, CSV **Confirm apply**, Advise, accept / reject, market fetch (via API), broker sync preview / confirm. Many **GET** reads stay open even when the gate is on — see the Auth column in [`api.md`](api.md).
+Typical gated actions in the SPA: holdings list / upsert / remove, CSV **Confirm apply**, metrics views, journal search, alerts list, Advise, accept / reject, market fetch (via API), broker sync preview / confirm, and data export. **`GET /health`** and SPA static under `/app` stay public even when the gate is on — see the Auth column in [`api.md`](api.md).
 
-Auth does **not** place trades. A valid key only unlocks the same HITL write/advise surfaces; advise → accept/reject still never mutates holdings.
+Auth does **not** place trades. A valid key only unlocks the same HITL write/advise surfaces and portfolio-scoped reads; advise → accept/reject still never mutates holdings.
 
 ### `/health` stays public
 
@@ -247,7 +250,7 @@ Operators can enable a **write/advise rate limit** (`RATE_LIMIT_REQUESTS` / `RAT
 
 Default mode is **single-tenant** (`PIS_MULTI_USER=false`): one shared API key, no ownership filter.
 
-With **`PIS_MULTI_USER=true`**, each user has a key stored as a hash. Portfolios can have an **owner**; list/get/mutate paths scope to that ownership so one user’s books stay isolated. Details: [`configuration.md`](configuration.md) and [`api.md`](api.md).
+With **`PIS_MULTI_USER=true`**, each user has a key stored as a hash. Portfolios can have an **owner**; list/get/mutate paths scope to that ownership so one user’s books stay isolated. CSV **Confirm apply** also checks ownership on **every** CSV row’s `portfolio_id` (not only the selected portfolio default). Journal **create**, **outcome patch**, **search**, and the Decisions **timeline** (`GET /decisions`) use the same ownership gate on `portfolio_id` / entry→portfolio / owned books. Details: [`configuration.md`](configuration.md) and [`api.md`](api.md).
 
 ---
 
