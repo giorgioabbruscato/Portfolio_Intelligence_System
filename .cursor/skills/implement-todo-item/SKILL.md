@@ -20,8 +20,8 @@ User asks to implement the next TODO item, a specific section (e.g. “sezione 2
 3. Follow **Schema → Code → Test → Integration** for that item only.
 4. Implement using paths and APIs named in the TODO (under `src/pis/`). Do not invent alternate layouts.
 5. Satisfy the item’s **Verifica** line with an automated test or the documented check.
-6. Run relevant tests (`pytest -q` and/or `pytest -m integration` when DB is required).
-7. Mark the checkbox `- [x]` in `TODO.md` only if verification passed. Never mark done without Verifica.
+6. Run `.cursor/skills/verify-change/` before marking done: `bash scripts/verify_gate.sh`, and `VERIFY_INTEGRATION=1 bash scripts/verify_gate.sh` when the item needs Docker DB / integration tests.
+7. Mark the checkbox `- [x]` in `TODO.md` only if Verifica and verify-change passed. Never mark done without them.
 8. Stop. Do not start the next section unless the user explicitly asked for the whole section or more items.
 
 ## Constraints

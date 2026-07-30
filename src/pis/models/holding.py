@@ -7,8 +7,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from pis.models.asset import Asset
 from pis.models.base import Base
-
-DEFAULT_PORTFOLIO_ID = "default"
+from pis.models.portfolio import DEFAULT_PORTFOLIO_ID
 
 
 class Holding(Base):

@@ -8,6 +8,30 @@ PostgreSQL with TimescaleDB (time-series prices/metrics) and PGVector (journal e
 
 ## Tables
 
+### `portfolios`
+
+Real portfolio entity (replaces opaque free-form `portfolio_id` strings from multi-portfolio MVP).
+
+| Column | Notes |
+|--------|--------|
+| `id` | Primary key — `String(64)`; shared id space with `holdings.portfolio_id` and `metrics_snapshot.portfolio_id` |
+| `name` | Display name |
+| `base_currency` | Portfolio reporting currency (e.g. `EUR`, `USD`) |
+| `cash_balance` | Cash held in `base_currency` (numeric; no automatic trade) |
+| `created_at` | Timestamp (server default `now()`) |
+
+**Seed / default portfolio:**
+
+- Migration seeds a row with `id = 'default'` (and a sensible `name`, e.g. `"Default"`).
+- Legacy `holdings` / `metrics_snapshot` rows keep `portfolio_id = 'default'` and thus remain under that seeded portfolio.
+- Application and API defaults continue to use `"default"` when no portfolio id is supplied.
+
+**Relation to `holdings` / `metrics_snapshot`:**
+
+- `holdings.portfolio_id` and `metrics_snapshot.portfolio_id` are `String(64)` values that **must equal** an existing `portfolios.id`.
+- Target integrity: FK `holdings.portfolio_id` → `portfolios.id` and FK `metrics_snapshot.portfolio_id` → `portfolios.id` (or an equivalent documented DB constraint). Until the FK migration lands, string-id alignment is the contract: do not invent portfolio ids that are not rows in `portfolios`.
+- Cascades / delete policy for a portfolio that still has holdings are defined by the CRUD API task (4xx or documented cascade) — schema requires referential alignment either way.
+
 ### `assets`
 
 | Column | Notes |
@@ -23,7 +47,7 @@ PostgreSQL with TimescaleDB (time-series prices/metrics) and PGVector (journal e
 | Column | Notes |
 |--------|--------|
 | `id` | Primary key |
-| `portfolio_id` | Portfolio scope key (`String(64)`); **not** a FK to a `portfolios` table (same free-form id pattern as `metrics_snapshot.portfolio_id`) |
+| `portfolio_id` | `String(64)`; aligns with / FK → `portfolios.id` (default `"default"`) |
 | `asset_id` | FK → `assets` (`ON DELETE CASCADE`) |
 | `quantity` | |
 | `avg_cost` | |
@@ -32,9 +56,9 @@ PostgreSQL with TimescaleDB (time-series prices/metrics) and PGVector (journal e
 **Multi-portfolio rules (`portfolio_id`):**
 
 - Default value: `"default"` — required / server default so legacy rows migrate with `portfolio_id = 'default'`.
-- Uniqueness: one holding per asset **per portfolio** → unique constraint on `(portfolio_id, asset_id)` (replaces the single-column unique on `asset_id`).
-- No `portfolios` parent table in MVP: `portfolio_id` is an opaque string identifier shared with `metrics_snapshot.portfolio_id` and Analytics/`advise` portfolio scoping.
-- FK only on `asset_id` → `assets.id`; do not add a FK for `portfolio_id`.
+- Uniqueness: one holding per asset **per portfolio** → unique constraint on `(portfolio_id, asset_id)`.
+- Parent: `portfolios` table (see above). `portfolio_id` is no longer an opaque free-form string; it must match a `portfolios.id`.
+- FK on `asset_id` → `assets.id`; FK (or documented equivalent) on `portfolio_id` → `portfolios.id`.
 
 ### `market_prices` (TimescaleDB hypertable)
 
@@ -64,7 +88,7 @@ Created as a normal table then converted with `create_hypertable`.
 | Column | Notes |
 |--------|--------|
 | `time` | Timestamp |
-| `portfolio_id` | |
+| `portfolio_id` | `String(64)` PK component; aligns with / FK → `portfolios.id` (same id space as holdings) |
 | `sharpe` | Computed by Analytics (Python) |
 | `drawdown` | Computed by Analytics (Python) |
 | `exposures_json` | Weights by asset/sector |
@@ -73,5 +97,5 @@ Created as a normal table then converted with `create_hypertable`.
 
 - Schema → Alembic (or equivalent) migrations create all tables from models.
 - Embedding dimensionality is fixed by `EMBEDDING_DIMENSIONS` on the `journal_entries.embedding` column; providers must match it (see journal_entries note above).
-- Multi-portfolio: `holdings.portfolio_id` + `metrics_snapshot.portfolio_id` scope Analytics and Advisor; migration/model/API follow `TODO.md` section 10.
-- Source of truth for implementation order and acceptance checks: `TODO.md` (section 3 for initial models; section 10 for multi-portfolio).
+- Multi-portfolio: `portfolios` is the parent entity; `holdings.portfolio_id` + `metrics_snapshot.portfolio_id` scope Analytics and Advisor and must match `portfolios.id` (seed `"default"`). Implementation order: `TODO.md` section 12 (entity) after section 10 (opaque string scoping).
+- Source of truth for implementation order and acceptance checks: `TODO.md` (section 3 for initial models; section 10 for multi-portfolio strings; section 12 for `portfolios` entity).

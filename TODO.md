@@ -1,8 +1,12 @@
-# Portfolio Intelligence System — MVP Tasks
+# Portfolio Intelligence System — MVP + Product Roadmap
 
 Ordine: Schema → Code → Test → Integration.  
 Filosofia: Python = Math, LLM = Insight, Human-in-the-Loop, Memory First.  
-Stack: Python 3.11, FastAPI, Pandas, SQLAlchemy, LangChain, PostgreSQL + TimescaleDB + PGVector.
+Stack backend: Python 3.11, FastAPI, Pandas, SQLAlchemy, LangChain, PostgreSQL + TimescaleDB + PGVector.  
+Stack UI: React + TypeScript (Vite SPA in `frontend/`), design system `DESIGN.md` — non Jinja. FE display-only su numeri da Analytics; nessun trade/esecuzione.
+
+Sezioni **0–11**: MVP + usabilità + multi-portfolio + hardening (completate; dashboard Jinja MVP legacy da deprecare in §17).  
+Sezioni **12+**: product backlog verso un PIS completo. Nessun task di esecuzione ordini/trade automatici; Advisor e decisioni restano proposta/memoria only. UI prodotto in §17.
 
 ---
 
@@ -261,3 +265,296 @@ Obiettivo: con `.env` e DB up, creare holdings via API, fetch → metrics → ad
   - Verifica: senza key → 401 sulle route protette; con key → 200; health senza key ok
 - [x] Script/job schedulato documentato per `scripts/fetch_prices.py` (cron example o compose profile)
   - Verifica: README o `scripts/` con esempio cron/compose; dry-run o test exit 0 invariato
+
+---
+
+## 12. Entità Portfolio (fondamenta dati)
+
+Obiettivo: sostituire `portfolio_id` opaco con una tabella `portfolios` reale (nome, valuta base, cash). Nessun trade automatico.
+
+- [x] Aggiornare `docs/schema.md`: tabella `portfolios` (`id`, `name`, `base_currency`, `cash_balance`, `created_at`) e relazione con `holdings` / `metrics_snapshot`
+  - Verifica: schema doc descrive PK, default seed `default`, e regole FK o allineamento id string
+- [x] Modello SQLAlchemy `Portfolio` in `src/pis/models/` + enum/tipi coerenti
+  - Verifica: CRUD round-trip (insert → select per id/name)
+- [ ] Migrazione Alembic: crea `portfolios`, seed riga `default`, allinea `holdings.portfolio_id` / `metrics_snapshot.portfolio_id` (FK o vincolo documentato)
+  - Verifica: `alembic upgrade head` su DB di test; holdings legacy restano sotto portfolio `default`
+- [ ] Schemi Pydantic + CRUD API in `src/pis/api/`: `GET/POST /portfolios`, `GET/PATCH/DELETE /portfolios/{id}`
+  - Verifica: TestClient create → list → patch → delete; delete portfolio con holdings → 4xx o cascade documentato
+- [ ] Wire metrics/advise/holdings al portfolio esistente (404 se id assente)
+  - Verifica: metrics/advise su portfolio inesistente → 404; su `default` invariati
+- [ ] UI portfolio switcher reale: vedi §17.3 / §17.7 (React; dipende da CRUD `/portfolios` sopra)
+  - Verifica: dopo API portfolios, switcher SPA elenca portfolio e filtra holdings/metrics
+
+---
+
+## 13. Analytics & risk depth (Python only)
+
+Obiettivo: metriche ricche calcolate solo in Analytics (Pandas/NumPy). Nessun LLM. Isolamento: skill `.cursor/skills/agent-isolation-check/`.
+
+- [ ] Funzioni pure in `src/pis/agents/analytics/`: equity curve / cumulative returns da prezzi + holdings
+  - Verifica: fixture prezzi noti → serie equity golden (tolleranza float)
+- [ ] Rolling Sharpe e rolling volatility (finestra configurabile)
+  - Verifica: serie sintetica → valori attesi; serie troppo corta → errore tipizzato o risultato documentato
+- [ ] Matrice di correlazione tra holdings (returns)
+  - Verifica: due asset sintetici correlati → coefficiente ≈ atteso
+- [ ] Beta vs benchmark ticker (returns portfolio vs benchmark)
+  - Verifica: fixture → beta golden; benchmark assente → errore/422 documentato
+- [ ] Concentration (HHI) e contribution to return/risk per asset
+  - Verifica: portfolio fixture → HHI e contributi coerenti con pesi
+- [ ] Persistere metriche estese: estendere `metrics_snapshot` e/o tabella collegata Timescale; `AnalyticsAgent.compute_and_persist` le scrive
+  - Verifica: dopo run, ultimo snapshot (o row collegata) contiene campi nuovi non null dove applicabile
+- [ ] Endpoint `GET /analytics/metrics/{portfolio_id}/history` (range temporale) + eventuale detail correlazione/beta
+  - Verifica: TestClient → JSON con serie/snapshot; numeri da DB/Analytics non da LLM
+- [ ] Regressione: AnalyticsAgent non importa / non chiama LLM
+  - Verifica: test isolation import verde
+
+---
+
+## 14. Benchmark, cash e multi-currency
+
+Obiettivo: cash sul portfolio, FX verso `base_currency`, benchmark configurabile. Market/Analytics solo Python; nessun trade.
+
+- [ ] Supporto cash: campo `cash_balance` su `portfolios` e/o `AssetType.CASH`; exposures includono cash
+  - Verifica: portfolio con cash + holdings → pesi sommano a ~1; cash in `exposures_json`
+- [ ] Modello/fetch FX: tassi (es. tabella o serie) + conversione prezzi/holdings a `base_currency` in Analytics
+  - Verifica: holding in valuta diversa → valore convertito golden; FX mancante → errore tipizzato
+- [ ] Campo `benchmark_ticker` (o FK asset) su `portfolios`; MarketAgent può fetchare il benchmark
+  - Verifica: set benchmark → fetch store OHLCV; metrics usano quel ticker
+- [ ] Metriche vs benchmark in Analytics: excess return, tracking error (Python)
+  - Verifica: fixture portfolio+benchmark → excess/TE attesi
+- [ ] API: patch portfolio per cash/benchmark/base_currency; metrics response include campi relativi
+  - Verifica: TestClient patch → get metrics riflette benchmark/cash
+- [ ] Documentare in `docs/schema.md` cash + FX + benchmark
+  - Verifica: nota schema allineata ai modelli
+- [ ] UI display cash / benchmark / base_currency: vedi §17.7 (React SPA)
+  - Verifica: overview/metrics SPA mostrano campi da API portfolio/metrics
+
+---
+
+## 15. Decision lifecycle (HITL completo)
+
+Obiettivo: ciclo advise → accept/reject → outcome senza mutare holdings. Nessun `/trade` / `execute_trade`.
+
+- [ ] Schema stati decisione: `proposed` | `accepted` | `rejected` | `outcome_recorded` (enum + doc in `docs/schema.md`)
+  - Verifica: serializzazione enum; valori invalidi rifiutati
+- [ ] Collegare proposta Advisor a `journal_entries` (campo `status`, opz. `proposal_json` / ref metrics)
+  - Verifica: dopo advise+persist (o confirm path), entry ha status `proposed` o equivalente documentato
+- [ ] Endpoint `POST /decisions/reject` → journal status `rejected`; **non** muta holdings
+  - Verifica: TestClient reject → entry rejected; quantity holdings invariate
+- [ ] Estendere confirm: status `accepted`; outcome successivo → `outcome_recorded` via PATCH outcome esistente
+  - Verifica: accept → outcome patch → status finale; holdings invariati
+- [ ] Endpoint `GET /decisions` o `/journal/timeline` (filtro portfolio, status, range date)
+  - Verifica: TestClient lista ordinata; filtri status funzionano
+- [ ] UI Accept / Reject / outcome / timeline: vedi §17.5 / §17.7 (React SPA)
+  - Verifica: azioni SPA presenti; reject/confirm non altera holdings (test FE mock API o e2e)
+- [ ] Regressione: nessuna route di esecuzione ordini
+  - Verifica: grep routes: nessuna `trade` / `order` / `execute_trade`
+
+---
+
+## 16. Market intelligence per Advisor (insight only)
+
+Obiettivo: news/headlines (e fundamentals opzionali) come contesto testuale per Advisor. Numeri restano da Analytics. Market non chiama LLM.
+
+- [ ] Protocollo `NewsFetcher` (ABC) in `src/pis/agents/market/` (o modulo dedicato) + fake adapter
+  - Verifica: fake restituisce lista headlines di test
+- [ ] Persistenza headlines (tabella `news_items` o equivalente) + script/API fetch per ticker/portfolio
+  - Verifica: mock fetcher → N row in DB; TestClient o agent method ok
+- [ ] Opzionale: fundamentals snapshot (PE, sector refresh) dietro interfaccia mockabile — solo storage/context, non “calcolo LLM”
+  - Verifica: fake fundamentals → riga/campo persistito
+- [ ] Advisor: arricchire prompt context con news recenti + metrics Python; numeri nel prompt solo da Analytics
+  - Verifica: mock LLM → assertion prompt contiene headline fixture e sharpe da metrics inject
+- [ ] Isolation: Market/Analytics restano senza LangChain/LLM
+  - Verifica: test isolation import verdi (skill agent-isolation-check)
+
+---
+
+## 17. Product UI (React + TypeScript SPA)
+
+Obiettivo: SPA Vite + React + TypeScript in `frontend/` allineata a `DESIGN.md`, consuma API FastAPI JSON. Numeri solo display da Analytics (nessun calcolo finanziario in TS). Nessuna CTA trade/order/esecuzione. Dashboard Jinja MVP (`src/pis/api/templates/dashboard.html`) da deprecare/sostituire.
+
+Prerequisiti API: holdings/metrics/advise/journal/confirm già in MVP; portfolio entity §12, metrics history §13, reject/timeline §15, alerts §18, CSV import §19 sbloccano i task §17.7.
+
+### 17.0 Scaffold React + TypeScript
+
+- [ ] Creare `frontend/` con Vite (`react-ts`), TypeScript strict, ESLint; script `dev` / `build` / `preview` / `test` (Vitest)
+  - Verifica: `npm install` + `npm run build` + `npm test` (smoke) completano senza errori
+- [ ] Documentare in `README.md`: avvio FE (`npm run dev`), API (`uvicorn`), `VITE_API_BASE_URL`, header `X-API-Key` se `PIS_API_KEY` set — nessun secret in repo
+  - Verifica: `.env.example` o nota README con placeholder Vite; `frontend/` senza chiavi reali
+- [ ] FastAPI: CORS per origin Vite (dev); in prod mount `frontend/dist` via `StaticFiles` + SPA fallback senza rompere `/health` e route API esistenti
+  - Verifica: TestClient/options CORS ok; `GET /health` 200; route API JSON invariate; asset SPA serviti dopo build
+- [ ] Deprecare Jinja dashboard: `GET /dashboard` redirect all’SPA (o legacy documentato); migrare/rimuovere test HTML Jinja quando SPA copre il flusso
+  - Verifica: redirect o nota README; test legacy aggiornati o rimossi; nessun nuovo template Jinja prodotto
+
+### 17.1 Design system wiring (`DESIGN.md`)
+
+- [ ] Leggere `DESIGN.md`; mappare colors / typography / rounded / spacing / components → `frontend/src/styles/tokens.css` (CSS custom properties)
+  - Verifica: token CSS presenti per primary, canvas light/dark, ink/mute, rounded, spacing; nessun colore inventato fuori system
+- [ ] Componenti base: `Button` (primary/dark/soft/outline), `TextInput`, `NavBar`, surface bands dark/light — solo pattern `DESIGN.md`
+  - Verifica: smoke/render test dei tre componenti; tipografia Inter body + substitute display (Inter Display) documentato al posto di Aeonik Pro
+- [ ] Shell product (fintech app): nav dark + canvas bands; non marketing hero overload; dopo edit a `DESIGN.md` eseguire `npx @google/design.md lint DESIGN.md`
+  - Verifica: layout shell usa token nav-bar / canvas; lint design ok se file toccato
+
+### 17.2 API client tipizzato
+
+- [ ] Modulo `frontend/src/api/`: fetch wrapper + tipi allineati agli schemi Pydantic (holdings, metrics, advise, journal, decisions)
+  - Verifica: unit test con `fetch` mock → path/method/body attesi; tipi compilano
+- [ ] Auth: invio `X-API-Key` da env Vite (`VITE_PIS_API_KEY`) o setting UI locale — mai hardcoded
+  - Verifica: senza key su route protette → UI gestisce 401 senza crash; con key mock → 200
+
+### 17.3 App shell e routing
+
+- [ ] React Router: `/` Overview, `/holdings`, `/metrics`, `/journal`, `/decisions`
+  - Verifica: navigazione tra route senza full reload; link nav attivi
+- [ ] Shell condivisa: brand PIS, nav (`nav-bar` token), portfolio switcher globale (scope tutte le viste; id `default` finché §12 non espone CRUD portfolios)
+  - Verifica: cambio portfolio aggiorna fetch holdings/metrics; layout desktop + mobile base
+
+### 17.4 Viste (read path)
+
+- [ ] Vista Overview: summary holdings + ultimi metrics + CTA Advise (proposta only)
+  - Verifica: test route/componente con client mock; dati da API; nessun bottone execute trade
+- [ ] Vista Holdings: tabella + form upsert (CRUD holdings HITL-safe)
+  - Verifica: form presente; submit mock chiama API write; empty state se portfolio vuoto
+- [ ] Vista Metrics: sharpe, drawdown, exposures — **solo display** di JSON Analytics
+  - Verifica: numeri renderizzati da fixture API; nessun ricalcolo Sharpe/drawdown in TS
+- [ ] Vista Journal: search + risultati (`GET /journal/search`)
+  - Verifica: input query + lista risultati; empty state no hits
+- [ ] Vista Decisions: area proposta + Confirm (Reject quando API §15 esiste)
+  - Verifica: markup azioni propose/confirm; grep `frontend/src` senza `execute_trade` / `place_order` / CTA “execute trade”
+- [ ] Empty states e copy coerenti con `DESIGN.md` su tutte le viste
+  - Verifica: portfolio vuoto → empty state; nessun path UI di esecuzione ordini
+
+### 17.5 HITL write path
+
+- [ ] Flusso Advise → mostra `AdvisorProposal` testuale; Confirm → `POST /decisions/confirm`; Reject → `POST /decisions/reject` quando §15 pronto
+  - Verifica: test FE (mock API): dopo advise/confirm/reject quantity holdings invariate
+- [ ] Form outcome journal (`PATCH` outcome) quando API disponibile; copy UI “proposta / conferma / rifiuta” — mai “esegui ordine”
+  - Verifica: submit outcome aggiorna UI da risposta API; holdings invariati
+
+### 17.6 Charts (dopo API metrics history §13)
+
+- [ ] Chart equity / drawdown da `GET /analytics/metrics/{portfolio_id}/history` (o detail); lib leggera o SVG — solo plotting di serie Python
+  - Verifica: fixture serie → chart render; assertion che TS non ricalcola metriche (solo format/plot)
+
+### 17.7 Roadmap UI hooks (post-API) + Definition of Done
+
+- [ ] Portfolio entity switcher reale dopo CRUD §12 (lista da `GET /portfolios`)
+  - Verifica: switcher elenca portfolio API; scope holdings/metrics per id selezionato
+- [ ] Panels metrics depth (rolling, correlazione, beta, HHI) dopo §13 — display only
+  - Verifica: sezioni/panel presenti quando JSON API espone i campi; numeri da API
+- [ ] Display cash / benchmark / base_currency dopo §14
+  - Verifica: patch portfolio riflettuto in UI metrics/overview
+- [ ] Decision timeline Accept/Reject/Outcome dopo §15
+  - Verifica: timeline filtrabile; azioni HITL non mutano holdings
+- [ ] Alerts list read-only (rules/events) dopo §18 — notify, don’t trade
+  - Verifica: lista eventi/regole; nessuna CTA auto-rebalance/trade
+- [ ] Import CSV: upload + preview dry-run + conferma apply esplicita dopo §19
+  - Verifica: dry-run non applica; apply solo su confirm utente
+- [ ] DoD FE: `npm run build` + `npm test` verdi; `docs/architecture.md` aggiornato (UI = React SPA `frontend/`, non Jinja); README quick start FE; Jinja rimossa o redirect-only; regressione no-trade (grep FE + API)
+  - Verifica: checklist sopra soddisfatta; nessun path trade automatico in docs/UI
+
+---
+
+## 18. Alert & automation (notify, don’t trade)
+
+Obiettivo: soglie e job periodici che notificano; mai eseguire ordini.
+
+- [ ] Modello `AlertRule` + `AlertEvent` (portfolio_id, metrica, operatore, soglia, active)
+  - Verifica: CRUD round-trip regole; insert event
+- [ ] Valutatore pure-Python in Analytics o servizio dedicato: drawdown, peso settore max, cash min
+  - Verifica: snapshot sotto/sopra soglia → event creato / non creato come atteso
+- [ ] API: `GET/POST /alerts/rules`, `GET /alerts/events` (portfolio-scoped)
+  - Verifica: TestClient create rule → evaluate → event listabile
+- [ ] Job/script schedulato: `compute_and_persist` + evaluate alerts (`scripts/` o compose profile)
+  - Verifica: dry-run/test exit 0; documentato in README; nessun side-effect su holdings
+- [ ] Notifier opzionale (webhook/email) dietro protocollo; default stub/log
+  - Verifica: fake notifier chiamato su breach; senza config → solo persist event
+- [ ] Documentare: alert ≠ trade; nessun auto-rebalance
+  - Verifica: README o docs nota esplicita
+- [ ] UI alerts read-only: vedi §17.7 (React SPA)
+  - Verifica: lista rules/events in SPA; nessuna CTA trade/auto-rebalance
+
+---
+
+## 19. Import / export
+
+Obiettivo: CSV holdings con dry-run HITL; export dati. Apply muta holdings solo su conferma esplicita utente.
+
+- [ ] Parser CSV holdings (ticker, quantity, avg_cost, opz. portfolio) in `src/pis/` (servizio dedicato)
+  - Verifica: CSV fixture → row parse ok; riga invalida → errore per-riga
+- [ ] Endpoint `POST /holdings/import` con `dry_run=true|false`: dry-run report; apply upsert solo se false + auth
+  - Verifica: dry-run non scrive DB; apply crea/aggiorna holdings; report errori
+- [ ] Export: `GET` CSV/JSON holdings, metrics history, journal entries (portfolio-scoped)
+  - Verifica: TestClient export → contenuto atteso; portfolio B non include A
+- [ ] UI import CSV (upload + dry-run preview + confirm apply): vedi §17.7 (React SPA)
+  - Verifica: UI presente; apply richiede azione esplicita; dry-run non muta DB
+
+---
+
+## 20. Universo asset esteso
+
+Obiettivo: tipi oltre ETF/STOCK. Niente options/derivatives in questo tranche.
+
+- [ ] Estendere `AssetType` in `src/pis/models/enums.py`: `BOND`, `CRYPTO` (+ `CASH` se non già in §14)
+  - Verifica: test enum serializzazione; migrazione DB se tipo DB-enum
+- [ ] MarketAgent.upsert_asset accetta nuovi tipi; fetch prezzi via adapter (documentare limiti yfinance)
+  - Verifica: upsert BOND/CRYPTO; mock fetch → OHLCV store
+- [ ] Analytics exposures raggruppano per nuovi tipi/settori senza rompere ETF/STOCK
+  - Verifica: portfolio misto → exposures_json chiavi tipo coerenti
+- [ ] Documentare in `docs/schema.md` / README: no options, futures, derivatives in questo tranche
+  - Verifica: nota limiti presente
+
+---
+
+## 21. Auth multi-utente & ownership
+
+Obiettivo: isolation per utente oltre API-key condivisa. `/health` resta pubblico.
+
+- [ ] Modello `User` (+ API key o credential hash) e ownership `portfolios.owner_user_id` (o tabella link)
+  - Verifica: create user + portfolio owned; CRUD round-trip
+- [ ] Middleware/deps: risolvere utente da header/key; scope query portfolio/holdings all’owner
+  - Verifica: user A non lista holdings/portfolio di B → 404/403; A vede i propri
+- [ ] Proteggere write/advise/confirm/import; `/health` e eventuali static pubblici senza auth utente
+  - Verifica: senza credenziali → 401 sulle protette; health 200
+- [ ] Audit log: record su advise, confirm/reject, mutate holdings (chi, cosa, when)
+  - Verifica: dopo advise+confirm, ≥2 audit row con user_id e action
+- [ ] Migrazione + doc `docs/schema.md` users/ownership/audit
+  - Verifica: schema e `alembic upgrade head` ok su DB test
+- [ ] Retrocompat: mode single-tenant (API-key globale) ancora supportato via settings
+  - Verifica: con multi-user off, test API esistenti restano verdi
+
+---
+
+## 22. Broker sync read-only (HITL)
+
+Obiettivo: leggere posizioni da broker e proporre sync; applicare solo dopo confirm utente. **Mai** place order.
+
+- [ ] Protocollo `BrokerPositionReader` in `src/pis/agents/market/` (o `brokers/`): lista posizioni normalizzate
+  - Verifica: fake broker → posizioni fixture
+- [ ] Servizio diff: broker positions vs holdings DB → proposed upserts/deletes (report)
+  - Verifica: mismatch fixture → diff con add/update attesi; nessun write finché non confirm
+- [ ] Endpoint `POST /brokers/sync/preview` e `POST /brokers/sync/confirm` (confirm applica upsert holdings)
+  - Verifica: preview no DB mutate; confirm aggiorna holdings; nessun endpoint place_order
+- [ ] Enforce: adapter non espone metodi di trading; grep/test isolation “no order”
+  - Verifica: API pubblica reader senza `place_order` / `execute`; test o assertion dir()
+- [ ] Documentare HITL sync in README; credenziali broker solo via `.env` / settings
+  - Verifica: `.env.example` placeholder senza secret; README flusso preview → confirm
+
+---
+
+## 23. Production readiness
+
+Obiettivo: operabilità oltre laptop; DoD prodotto senza tradire HITL.
+
+- [ ] Rate limiting su write/advise (middleware o dependency); health escluso
+  - Verifica: N+1 richieste rapide → 429 su route protetta; health ok
+- [ ] Documentare backup/restore volume Postgres + `alembic` in `README.md` o `README_SETUP.md`
+  - Verifica: sezione backup presente con comandi copy-paste
+- [ ] Checklist deploy (compose prod / reverse proxy / env): file `docs/deploy.md` o sezione README
+  - Verifica: checklist elenca DB, migrations, `PIS_API_KEY`, provider LLM/embeddings, no trade
+- [ ] Aggiornare README flusso e2e prodotto (portfolio entity → analytics depth → advise → accept/reject → outcome → alerts)
+  - Verifica: quick start riflette endpoint nuovi senza citare esecuzione ordini come feature
+- [ ] Definition of Done prodotto: `pytest -q` + `pytest -m integration` verdi con fake/stub; CI verde
+  - Verifica: suite locale/CI passa senza `OPENAI_API_KEY`
+- [ ] Revisione finale filosofia: Python=Math, LLM=Insight, HITL, Memory First — checklist in docs
+  - Verifica: `docs/architecture.md` aggiornato con flussi 12–22 rilevanti; nessun path trade automatico
