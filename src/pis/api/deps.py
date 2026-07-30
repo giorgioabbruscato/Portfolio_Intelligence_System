@@ -10,8 +10,20 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from pis.config import Settings, get_settings
 from pis.db.engine import create_session_factory
+from pis.models.portfolio import Portfolio
 
 API_KEY_HEADER = "X-API-Key"
+
+
+def require_portfolio(session: Session, portfolio_id: str) -> Portfolio:
+    """Return the portfolio row or raise 404 when ``portfolio_id`` is unknown."""
+    portfolio = session.get(Portfolio, portfolio_id)
+    if portfolio is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="portfolio not found",
+        )
+    return portfolio
 
 
 def _app_settings(request: Request) -> Settings:

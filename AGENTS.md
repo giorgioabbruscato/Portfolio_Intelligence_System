@@ -36,6 +36,8 @@ Use skill `.cursor/skills/implement-todo-item/`. Summary:
 3. Mark `- [x]` only after Verifica and the gate pass. Stop at that item unless the user asked for the whole section or more.
 4. Do not commit unless the user explicitly asks.
 
+**§24+ documentation:** every item from section 24 onward must update relevant docs (`docs/`, README, `.env.example` if knobs change). Do not mark done without docs alignment (see `TODO.md` intro and `verify-change`).
+
 Market/Analytics no-LLM checks: `.cursor/skills/agent-isolation-check/` (also enforced by `scripts/verify_gate.sh` when those paths change).
 
 Secret hygiene before commit/PR: `.cursor/skills/secret-hygiene-check/`.

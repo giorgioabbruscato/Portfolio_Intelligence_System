@@ -17,6 +17,7 @@ from pis.models.asset import Asset
 from pis.models.base import Base
 from pis.models.enums import AssetType
 from pis.models.holding import Holding
+from pis.models.portfolio import DEFAULT_PORTFOLIO_ID, Portfolio
 
 
 def test_get_advisor_agent_uses_llm_factory(monkeypatch) -> None:
@@ -38,9 +39,14 @@ def test_advise_returns_proposal_without_mutating_holdings() -> None:
         connect_args={"check_same_thread": False},
         poolclass=StaticPool,
     )
-    Base.metadata.create_all(engine, tables=[Asset.__table__, Holding.__table__])
+    Base.metadata.create_all(
+        engine, tables=[Portfolio.__table__, Asset.__table__, Holding.__table__]
+    )
     factory = sessionmaker(bind=engine, autoflush=False, autocommit=False)
     session = factory()
+    session.add(
+        Portfolio(id=DEFAULT_PORTFOLIO_ID, name="Default", base_currency="USD")
+    )
     asset = Asset(ticker="AAPL", type=AssetType.STOCK, currency="USD", sector="Tech")
     session.add(asset)
     session.flush()
@@ -51,6 +57,7 @@ def test_advise_returns_proposal_without_mutating_holdings() -> None:
     before_qty = session.scalar(select(Holding.quantity))
 
     mock_agent = MagicMock()
+    mock_agent.last_journal_entry = None
     mock_agent.advise.return_value = AdvisorProposal(
         proposal="Hold AAPL",
         rationale="No change warranted",
@@ -84,6 +91,6 @@ def test_advise_returns_proposal_without_mutating_holdings() -> None:
     after_qty = session.scalar(select(Holding.quantity))
     assert after_count == before_count == 1
     assert after_qty == before_qty == 7.0
-    mock_agent.advise.assert_called_once_with("default", "Should I sell?")
+    mock_agent.advise.assert_called_once_with("default", "Should I sell?", persist=True)
     session.close()
     engine.dispose()

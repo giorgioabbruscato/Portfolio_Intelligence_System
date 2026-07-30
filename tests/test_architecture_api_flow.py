@@ -20,6 +20,7 @@ def test_api_routes_have_no_trade_execution_endpoints() -> None:
         "/market/fetch",
         "/analytics/metrics/{portfolio_id}",
         "/advisor/advise",
+        "/decisions",
         "/decisions/confirm",
         "/journal/search",
         "/dashboard",

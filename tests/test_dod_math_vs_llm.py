@@ -62,5 +62,15 @@ def test_journal_owns_embeddings_advisor_does_not_import_pgvector() -> None:
     # Analytics metrics module must expose pure numeric helpers (source of truth for math).
     metrics_path = Path(analytics_pkg.__file__).resolve().parent / "metrics.py"
     source = metrics_path.read_text(encoding="utf-8")
-    for name in ("compute_returns", "compute_volatility", "compute_sharpe", "compute_max_drawdown", "compute_exposures"):
+    for name in (
+        "compute_returns",
+        "compute_volatility",
+        "compute_sharpe",
+        "compute_rolling_volatility",
+        "compute_rolling_sharpe",
+        "compute_max_drawdown",
+        "compute_exposures",
+        "compute_equity_curve",
+        "compute_cumulative_returns",
+    ):
         assert f"def {name}" in source

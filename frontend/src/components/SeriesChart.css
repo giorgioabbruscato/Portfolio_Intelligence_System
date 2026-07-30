@@ -1,0 +1,85 @@
+/* SeriesChart — DESIGN.md tokens; SVG plot of Analytics series only. */
+
+.pis-series-chart {
+  margin: 0 0 var(--spacing-xl);
+  padding: var(--spacing-lg);
+  border-radius: var(--rounded-lg);
+}
+
+.pis-series-chart--dark {
+  background-color: var(--color-surface-elevated);
+}
+
+.pis-series-chart--light {
+  background-color: var(--color-surface-soft);
+  border: 1px solid var(--color-hairline-light);
+}
+
+.pis-series-chart__title {
+  font-family: var(--font-body);
+  font-size: var(--type-caption-size);
+  font-weight: 600;
+  line-height: var(--type-caption-line-height);
+  margin: 0 0 var(--spacing-sm);
+}
+
+.pis-series-chart--dark .pis-series-chart__title {
+  color: var(--color-on-dark-mute);
+}
+
+.pis-series-chart--light .pis-series-chart__title {
+  color: var(--color-mute);
+}
+
+.pis-series-chart__svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 200px;
+}
+
+.pis-series-chart__line {
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.pis-series-chart--dark .pis-series-chart__line {
+  stroke: var(--color-on-dark);
+}
+
+.pis-series-chart--light .pis-series-chart__line {
+  stroke: var(--color-ink);
+}
+
+.pis-series-chart__meta {
+  font-family: var(--font-body);
+  font-size: var(--type-caption-size);
+  font-weight: var(--type-caption-weight);
+  line-height: var(--type-caption-line-height);
+  margin: var(--spacing-sm) 0 0;
+}
+
+.pis-series-chart--dark .pis-series-chart__meta {
+  color: var(--color-on-dark-mute);
+}
+
+.pis-series-chart--light .pis-series-chart__meta {
+  color: var(--color-mute);
+}
+
+.pis-series-chart__empty {
+  font-family: var(--font-body);
+  font-size: var(--type-body-sm-size);
+  font-weight: var(--type-body-sm-weight);
+  line-height: var(--type-body-sm-line-height);
+  margin: var(--spacing-md) 0 0;
+}
+
+.pis-series-chart--dark .pis-series-chart__empty {
+  color: var(--color-on-dark-mute);
+}
+
+.pis-series-chart--light .pis-series-chart__empty {
+  color: var(--color-mute);
+}

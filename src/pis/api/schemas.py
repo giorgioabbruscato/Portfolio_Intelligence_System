@@ -1,12 +1,60 @@
-"""API response/request schemas for assets and holdings."""
+"""API response/request schemas for assets, holdings, and portfolios."""
 
 from __future__ import annotations
 
 from datetime import datetime
+from decimal import Decimal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from pis.models.enums import AssetType
+
+
+def _normalize_optional_ticker(value: str | None) -> str | None:
+    if value is None:
+        return None
+    normalized = value.strip().upper()
+    return normalized or None
+
+
+class PortfolioOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    name: str
+    base_currency: str
+    cash_balance: Decimal
+    benchmark_ticker: str | None = None
+    created_at: datetime
+
+
+class PortfolioCreate(BaseModel):
+    """Payload to create a portfolio entity."""
+
+    id: str = Field(min_length=1, max_length=64)
+    name: str = Field(min_length=1, max_length=128)
+    base_currency: str = Field(min_length=1, max_length=8)
+    cash_balance: Decimal = Field(default=Decimal("0"), ge=0)
+    benchmark_ticker: str | None = Field(default=None, max_length=32)
+
+    @field_validator("benchmark_ticker")
+    @classmethod
+    def _normalize_benchmark_ticker(cls, value: str | None) -> str | None:
+        return _normalize_optional_ticker(value)
+
+
+class PortfolioUpdate(BaseModel):
+    """Partial update for a portfolio; omitted fields are left unchanged."""
+
+    name: str | None = Field(default=None, min_length=1, max_length=128)
+    base_currency: str | None = Field(default=None, min_length=1, max_length=8)
+    cash_balance: Decimal | None = Field(default=None, ge=0)
+    benchmark_ticker: str | None = Field(default=None, max_length=32)
+
+    @field_validator("benchmark_ticker")
+    @classmethod
+    def _normalize_benchmark_ticker(cls, value: str | None) -> str | None:
+        return _normalize_optional_ticker(value)
 
 
 class AssetOut(BaseModel):

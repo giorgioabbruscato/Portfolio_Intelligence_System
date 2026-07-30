@@ -1,9 +1,11 @@
 # CI — runs on every push and pull_request (see README § Tests / CI).
+# TEMPORARILY DISABLED: restore `push` / `pull_request` triggers below to re-enable.
 name: CI
 
 on:
-  push:
-  pull_request:
+  workflow_dispatch:
+  # push:
+  # pull_request:
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}

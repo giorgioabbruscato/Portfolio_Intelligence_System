@@ -4,11 +4,12 @@ from datetime import date, datetime
 from typing import Any
 
 from pgvector.sqlalchemy import Vector
-from sqlalchemy import Date, DateTime, Integer, Text, func
+from sqlalchemy import Date, DateTime, Enum, Integer, String, Text, func
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from pis.models.base import Base
+from pis.models.enums import DecisionStatus
 
 # Keep aligned with EmbeddingProvider dimensionality (OpenAI text-embedding-3-small).
 EMBEDDING_DIMENSIONS = 1536
@@ -25,6 +26,17 @@ class JournalEntry(Base):
     reasoning_text: Mapped[str] = mapped_column(Text, nullable=False)
     embedding: Mapped[list[float]] = mapped_column(Vector(EMBEDDING_DIMENSIONS), nullable=False)
     outcome_json: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
+    status: Mapped[DecisionStatus | None] = mapped_column(
+        Enum(
+            DecisionStatus,
+            name="decision_status",
+            native_enum=False,
+            length=32,
+        ),
+        nullable=True,
+    )
+    proposal_json: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
+    portfolio_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         nullable=False,

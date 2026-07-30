@@ -18,6 +18,7 @@ from pis.models.enums import AssetType
 from pis.models.holding import Holding
 from pis.models.market_price import MarketPrice
 from pis.models.metrics_snapshot import MetricsSnapshot
+from pis.models.portfolio import Portfolio
 
 
 @pytest.fixture
@@ -25,6 +26,7 @@ def scoped_client():
     settings = get_settings()
     engine = create_db_engine(settings.database_url)
     tables = [
+        Portfolio.__table__,
         Asset.__table__,
         Holding.__table__,
         MarketPrice.__table__,
@@ -37,6 +39,12 @@ def scoped_client():
 
     factory = create_session_factory(engine)
     session = factory()
+    session.add_all(
+        [
+            Portfolio(id="alpha", name="Alpha", base_currency="USD"),
+            Portfolio(id="beta", name="Beta", base_currency="EUR"),
+        ]
+    )
     aapl = Asset(ticker="AAPL", type=AssetType.STOCK, currency="USD", sector="Technology")
     vwce = Asset(ticker="VWCE", type=AssetType.ETF, currency="EUR", sector="Global Equity")
     session.add_all([aapl, vwce])

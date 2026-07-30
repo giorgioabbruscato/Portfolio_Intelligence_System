@@ -12,7 +12,10 @@ from sqlalchemy.orm import Session
 from pis.agents.advisor.agent import AdvisorAgent
 from pis.agents.advisor.llm import get_llm
 from pis.agents.advisor.schema import AdvisorProposal
-from pis.api.deps import get_db_session, require_api_key
+from pis.agents.journal.agent import JournalAgent
+from pis.agents.journal.embeddings import get_embedding_provider
+from pis.api.deps import get_db_session, require_api_key, require_portfolio
+from pis.api.routes_journal import JournalEntryOut
 from pis.models.holding import Holding
 
 router = APIRouter(prefix="/advisor", tags=["advisor"])
@@ -26,11 +29,13 @@ class AdviseRequest(BaseModel):
 class AdviseResponse(BaseModel):
     proposal: AdvisorProposal
     holdings_count: int
+    journal_entry: JournalEntryOut | None = None
 
 
 def get_advisor_agent(session: Session = Depends(get_db_session)) -> AdvisorAgent:
     # Factory picks OpenAI or stub from settings; override in tests.
-    return AdvisorAgent(session, llm=get_llm())
+    journal = JournalAgent(session, embedding_provider=get_embedding_provider())
+    return AdvisorAgent(session, llm=get_llm(), journal_agent=journal)
 
 
 @router.post(
@@ -43,10 +48,18 @@ def advise(
     session: Annotated[Session, Depends(get_db_session)],
     agent: Annotated[AdvisorAgent, Depends(get_advisor_agent)],
 ) -> AdviseResponse:
+    require_portfolio(session, body.portfolio_id)
     before_count = session.scalar(select(func.count()).select_from(Holding)) or 0
-    proposal = agent.advise(body.portfolio_id, body.query_text)
+    proposal = agent.advise(body.portfolio_id, body.query_text, persist=True)
     after_count = session.scalar(select(func.count()).select_from(Holding)) or 0
     # HITL: advise must not create/delete holdings rows.
     if after_count != before_count:
         raise RuntimeError("advise mutated holdings unexpectedly")
-    return AdviseResponse(proposal=proposal, holdings_count=after_count)
+    journal_out = None
+    if agent.last_journal_entry is not None:
+        journal_out = JournalEntryOut.model_validate(agent.last_journal_entry)
+    return AdviseResponse(
+        proposal=proposal,
+        holdings_count=after_count,
+        journal_entry=journal_out,
+    )

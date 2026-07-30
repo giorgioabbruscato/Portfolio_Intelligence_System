@@ -297,6 +297,11 @@ components:
     typography: "{typography.body-sm}"
     rounded: "{rounded.none}"
     padding: 80px 24px
+  app-shell:
+    backgroundColor: "{colors.canvas-dark}"
+    textColor: "{colors.on-dark}"
+    typography: "{typography.body-md}"
+    rounded: "{rounded.none}"
 ---
 
 ## Overview
@@ -568,10 +573,17 @@ The system has **no traditional drop-shadow language**. Surfaces register depth 
 - Background `{colors.canvas-dark}`, text `{colors.on-dark-mute}`, type `{typography.body-sm}`, `rounded: {rounded.none}`, padding `80px 24px`.
 - Multi-column quick-links grid above a copyright + regulatory disclosure block separated by `{colors.divider-soft}`.
 
+**`app-shell`** — logged-in product chrome (fintech SPA)
+- Background `{colors.canvas-dark}`, text `{colors.on-dark}`, type `{typography.body-md}`, `rounded: {rounded.none}`.
+- Composition: `{component.nav-bar}` (dark, 64px) pinned at top, then full-bleed `{colors.canvas-dark}` / `{colors.canvas-light}` content bands — same two-mode canvas as marketing, without marketing hero overload.
+- Page titles use `{typography.heading-md}` or `{typography.heading-lg}` — never `{typography.display-xxl}` / `{typography.display-xl}`, and never `{component.hero-band-dark}` or `{component.hero-band-photo}` inside the product shell.
+- Primary HITL actions (e.g. Advise) sit in `{component.nav-bar}` actions as `{component.button-primary}`; content bands carry catalogue / work surfaces only.
+
 ## Do's and Don'ts
 
 ### Do
 - Switch full bands between `{colors.canvas-dark}` (storytelling) and `{colors.canvas-light}` (catalogue). The two-mode rhythm is core.
+- For the logged-in SPA, compose `{component.app-shell}` from `{component.nav-bar}` + canvas bands; keep page titles at heading scale, not display/hero.
 - Use `{component.button-primary}` (white pill on dark) as the primary CTA on every dark hero band. It's the brand's loudest action.
 - Reserve `{colors.primary}` for the featured plan card and the brand wordmark — the cobalt should feel like a deliberate stamp, not a colour theme.
 - Set hero headlines in **Aeonik Pro 500** at 80–136px with `lineHeight: 1.0` and large negative letter-spacing.
@@ -589,6 +601,7 @@ The system has **no traditional drop-shadow language**. Surfaces register depth 
 - Don't loosen Aeonik Pro `lineHeight` past 1.0 on display sizes. Tight stacking is structural.
 - Don't bump body Inter to weight 500. Use 400 (default) or 600 (emphatic) — never the in-between.
 - Don't pair `{colors.canvas-dark}` with another dark surface beyond `{colors.surface-elevated}`. The surface ladder has only two dark steps.
+- Don't overload `{component.app-shell}` with marketing hero patterns (`{component.hero-band-dark}`, `{component.hero-band-photo}`, display-xxl/xl headlines, photography-led bands).
 
 ## Responsive Behavior
 
@@ -631,6 +644,6 @@ The system has **no traditional drop-shadow language**. Surfaces register depth 
 ## Known Gaps
 
 - Pressed/active visual states are documented for `button-primary-pressed` only; other components rely on focus-ring (browser default) for interactive feedback.
-- Logged-in app surfaces (transactions, transfers, account settings) are out of scope — only the public marketing canvas is documented.
+- Logged-in product chrome is covered by `{component.app-shell}` (nav dark + canvas bands, no marketing hero). Detailed view layouts (holdings tables, metrics panels, journal/decision screens) remain view-specific and are not fully tokenised yet.
 - The wide accent palette (`{colors.accent-teal}` through `{colors.accent-brown}`) is captured from the extracted token set, but exact usage inside product illustrations varies per market and product line; document per-illustration rather than as system buttons.
 - Mobile-app screenshot art direction (phone bezels, status bars) is product-photography territory and not standardised as design tokens.

@@ -21,10 +21,21 @@ FORBIDDEN_ROOTS = frozenset(
     }
 )
 
+# Explicit §16 (+ FX) surface: news/fundamentals must stay LLM-free with Market.
+MARKET_MODULES = (
+    "pis.agents.market.agent",
+    "pis.agents.market.fetcher",
+    "pis.agents.market.yfinance_fetcher",
+    "pis.agents.market.news_fetcher",
+    "pis.agents.market.fundamentals_fetcher",
+    "pis.agents.market.fx_fetcher",
+    "pis.agents.market.yfinance_fx_fetcher",
+)
+
 
 def _iter_market_source_files() -> list[Path]:
     root = Path(market_pkg.__file__).resolve().parent
-    return sorted(root.glob("*.py"))
+    return sorted(root.rglob("*.py"))
 
 
 def _imported_roots(tree: ast.AST) -> set[str]:
@@ -50,14 +61,10 @@ def test_market_agent_source_has_no_llm_imports() -> None:
 
 def test_importing_market_agent_does_not_load_llm_modules() -> None:
     before = set(sys.modules)
-    # Re-import key modules to exercise the package graph.
-    importlib.reload(importlib.import_module("pis.agents.market.fetcher"))
-    importlib.import_module("pis.agents.market.agent")
-    importlib.import_module("pis.agents.market.yfinance_fetcher")
+    for module_name in MARKET_MODULES:
+        importlib.import_module(module_name)
     loaded = set(sys.modules) - before
     offenders = sorted(
-        name
-        for name in loaded
-        if name.split(".", 1)[0] in FORBIDDEN_ROOTS
+        name for name in loaded if name.split(".", 1)[0] in FORBIDDEN_ROOTS
     )
     assert not offenders, f"LLM modules loaded while importing MarketAgent: {offenders}"

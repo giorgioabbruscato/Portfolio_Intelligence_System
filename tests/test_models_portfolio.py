@@ -3,7 +3,7 @@
 from decimal import Decimal
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import select, text
 
 from pis.db.engine import create_db_engine, create_session_factory
 from pis.models.base import Base
@@ -13,6 +13,8 @@ from pis.models.portfolio import DEFAULT_PORTFOLIO_ID, Portfolio
 @pytest.fixture
 def portfolio_session():
     engine = create_db_engine()
+    with engine.begin() as conn:
+        conn.execute(text("DROP TABLE IF EXISTS portfolios CASCADE"))
     Base.metadata.create_all(engine, tables=[Portfolio.__table__])
     factory = create_session_factory(engine)
     session = factory()
@@ -21,7 +23,8 @@ def portfolio_session():
         session.rollback()
     finally:
         session.close()
-        Portfolio.__table__.drop(engine, checkfirst=True)
+        with engine.begin() as conn:
+            conn.execute(text("DROP TABLE IF EXISTS portfolios CASCADE"))
         engine.dispose()
 
 

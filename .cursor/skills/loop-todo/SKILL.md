@@ -42,6 +42,7 @@ On stop, say why and what was left unfinished.
 - Do not commit unless the user explicitly asked; then use `secret-hygiene-check`.
 - Integration ticks need Docker DB already up (`docker compose up -d`).
 - Market/Analytics: no LLM/LangChain (enforced via verify-change / isolation).
+- **§24+:** do not mark `- [x]` without updating relevant documentation (see `TODO.md` intro / `verify-change`).
 - `/loop` is local-only; if the machine or Cursor session stops, the loop stops.
 
 ## Ready-to-paste `/loop` prompts

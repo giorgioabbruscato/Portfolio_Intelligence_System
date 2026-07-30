@@ -16,7 +16,7 @@ Python 3.11, FastAPI, Pandas, SQLAlchemy, LangChain, PostgreSQL + TimescaleDB + 
 | Agent | Responsibility | Must not |
 |-------|----------------|----------|
 | **Market** | Fetch prices, upsert assets, persist OHLCV in `market_prices` | Call LLM / LangChain |
-| **Analytics** | Compute returns, volatility, Sharpe, drawdown, exposures; persist `metrics_snapshot` | Call LLM / LangChain |
+| **Analytics** | Compute returns, volatility, Sharpe, drawdown, exposures, rolling/risk depth; persist `metrics_snapshot` (+ extended fields) | Call LLM / LangChain |
 | **Advisor** | Synthesize text recommendations from Python-computed metrics + journal context | Recalculate numbers; execute trades |
 | **Journal** | Embed and store decisions; similarity search over past entries | Mutate holdings / place orders |
 
@@ -43,10 +43,13 @@ The architecture above is realizable via FastAPI without automatic trade executi
 | 2. Metrics | `GET /analytics/metrics/{portfolio_id}` | Reads/computes `metrics_snapshot` (Python) |
 | 3. Advise | `POST /advisor/advise` | Returns `AdvisorProposal` text; **does not** change holdings |
 | 4. Confirm (HITL) | `POST /decisions/confirm` | Writes `journal_entries`; **does not** change holding quantities |
+| 4b. Reject (HITL) | `POST /decisions/reject` | Writes `journal_entries` with `status=rejected`; **does not** change holding quantities |
 | 5. Recall | `GET /journal/search` | Vector similarity over past decisions |
-| UI | `GET /dashboard` | Holdings + metrics + confirm form |
+| UI | `GET /dashboard` → `302` `/app/` | Deprecated Jinja entry; redirects to React SPA |
 
-There is no `/trade`, `/order`, or `execute_trade` endpoint. Advisor and confirm paths are proposal/memory only.
+React SPA (Vite) lives in `frontend/`. Dev: separate Vite origin with CORS (`CORS_ORIGINS`). Prod: optional mount of `frontend/dist` at `/app` (`SERVE_FRONTEND`) so `/health` and API JSON routes stay unchanged. The former Jinja MVP template is removed; `GET /dashboard` only redirects to the SPA.
+
+There is no `/trade`, `/order`, or `execute_trade` endpoint. Advisor, confirm, and reject paths are proposal/memory only.
 
 ## Package layout
 

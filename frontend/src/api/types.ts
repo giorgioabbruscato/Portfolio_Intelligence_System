@@ -1,0 +1,176 @@
+/**
+ * SPA types aligned with Pydantic schemas in `src/pis/api/` + advisor schema.
+ * Dates/datetimes are ISO strings as returned by FastAPI JSON encoding.
+ */
+
+export type AssetType = 'ETF' | 'STOCK' | 'CASH'
+
+export type DecisionStatus =
+  | 'proposed'
+  | 'accepted'
+  | 'rejected'
+  | 'outcome_recorded'
+
+export type JsonObject = Record<string, unknown>
+
+/** Seed / fallback portfolio id until UI CRUD lists more (§12 API). */
+export const DEFAULT_PORTFOLIO_ID = 'default'
+
+/** `PortfolioOut` — `src/pis/api/schemas.py` */
+export interface PortfolioOut {
+  id: string
+  name: string
+  base_currency: string
+  cash_balance: number | string
+  benchmark_ticker?: string | null
+  created_at: string
+}
+
+/** `HoldingOut` — `src/pis/api/schemas.py` */
+export interface HoldingOut {
+  id: number
+  portfolio_id: string
+  asset_id: number
+  quantity: number
+  avg_cost: number
+  updated_at: string
+}
+
+/** `HoldingCreate` */
+export interface HoldingCreate {
+  portfolio_id?: string
+  asset_id: number
+  quantity: number
+  avg_cost: number
+}
+
+/** `HoldingUpdate` */
+export interface HoldingUpdate {
+  quantity?: number
+  avg_cost?: number
+}
+
+/** `HoldingUpsert` */
+export interface HoldingUpsert {
+  portfolio_id?: string
+  ticker: string
+  quantity: number
+  avg_cost: number
+  type?: AssetType
+  currency?: string
+  sector?: string | null
+}
+
+/** `MetricsOut` — `src/pis/api/routes_analytics.py` */
+export interface MetricsOut {
+  time: string
+  portfolio_id: string
+  sharpe: number | null
+  drawdown: number | null
+  exposures_json: JsonObject
+  hhi?: number | null
+  beta?: number | null
+  extended_json?: JsonObject | null
+  cash_balance?: number | string
+  base_currency?: string | null
+  benchmark_ticker?: string | null
+}
+
+/** Chart series point from metrics history. */
+export interface MetricsSeriesPoint {
+  t: string
+  v: number | null
+}
+
+/** `MetricsHistoryOut` */
+export interface MetricsHistoryOut {
+  portfolio_id: string
+  snapshots: MetricsOut[]
+  series: Record<string, MetricsSeriesPoint[]>
+}
+
+/** `MetricReference` — `src/pis/agents/advisor/schema.py` */
+export interface MetricReference {
+  name: string
+  value: number | string | JsonObject | unknown[] | null
+}
+
+/** `AdvisorProposal` */
+export interface AdvisorProposal {
+  proposal: string
+  rationale: string
+  metric_references: MetricReference[]
+  confidence?: number | null
+}
+
+/** `AdviseRequest` */
+export interface AdviseRequest {
+  portfolio_id?: string
+  query_text: string
+}
+
+/** `AdviseResponse` */
+export interface AdviseResponse {
+  proposal: AdvisorProposal
+  holdings_count: number
+  journal_entry: JournalEntryOut | null
+}
+
+/** `JournalEntryOut` — `src/pis/api/routes_journal.py` */
+export interface JournalEntryOut {
+  id: number
+  date: string
+  decision: string
+  reasoning_text: string
+  outcome_json?: JsonObject | null
+  status?: DecisionStatus | null
+  proposal_json?: JsonObject | null
+  portfolio_id?: string | null
+}
+
+/** `JournalEntryCreate` */
+export interface JournalEntryCreate {
+  decision: string
+  reasoning_text: string
+  outcome_json?: JsonObject | null
+  entry_date?: string | null
+  status?: DecisionStatus | null
+  proposal_json?: JsonObject | null
+  portfolio_id?: string | null
+}
+
+/** `JournalOutcomeUpdate` */
+export interface JournalOutcomeUpdate {
+  outcome_json: JsonObject
+}
+
+/** `JournalSearchResponse` */
+export interface JournalSearchResponse {
+  results: JournalEntryOut[]
+}
+
+/** `ConfirmDecisionRequest` / `RejectDecisionRequest` */
+export interface DecisionActionRequest {
+  decision: string
+  reasoning_text: string
+  outcome_json?: JsonObject | null
+  portfolio_id?: string | null
+}
+
+/** `ConfirmDecisionResponse` / `RejectDecisionResponse` */
+export interface DecisionActionResponse {
+  journal_entry: JournalEntryOut
+  holdings_unchanged: boolean
+}
+
+/** `DecisionsListResponse` */
+export interface DecisionsListResponse {
+  results: JournalEntryOut[]
+}
+
+export interface DecisionsListParams {
+  portfolio_id?: string
+  status?: DecisionStatus
+  start?: string
+  end?: string
+}

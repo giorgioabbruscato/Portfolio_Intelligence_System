@@ -15,6 +15,7 @@ from pis.config import Settings
 from pis.models.asset import Asset
 from pis.models.base import Base
 from pis.models.holding import Holding
+from pis.models.portfolio import DEFAULT_PORTFOLIO_ID, Portfolio
 
 
 def _settings_with_api_key(key: str = "test-api-key") -> Settings:
@@ -61,11 +62,18 @@ def test_advise_with_api_key_returns_200() -> None:
         connect_args={"check_same_thread": False},
         poolclass=StaticPool,
     )
-    Base.metadata.create_all(engine, tables=[Asset.__table__, Holding.__table__])
+    Base.metadata.create_all(
+        engine, tables=[Portfolio.__table__, Asset.__table__, Holding.__table__]
+    )
     factory = sessionmaker(bind=engine, autoflush=False, autocommit=False)
     session = factory()
+    session.add(
+        Portfolio(id=DEFAULT_PORTFOLIO_ID, name="Default", base_currency="USD")
+    )
+    session.commit()
 
     mock_agent = MagicMock()
+    mock_agent.last_journal_entry = None
     mock_agent.advise.return_value = AdvisorProposal(
         proposal="Hold",
         rationale="Stable",

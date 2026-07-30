@@ -1,0 +1,29 @@
+/* Product app layout helpers — chrome lives in layout/AppShell. */
+
+.app-main-band {
+  flex: 1;
+}
+
+.pis-auth-banner {
+  margin: var(--spacing-md) 0 0;
+  font-family: var(--type-body-sm-family);
+  font-size: var(--type-body-sm-size);
+  font-weight: var(--type-body-sm-weight);
+  line-height: var(--type-body-sm-line-height);
+}
+
+.pis-auth-banner--layout {
+  margin: var(--spacing-md) var(--spacing-xl) 0;
+  max-width: 1200px;
+  width: 100%;
+  align-self: center;
+}
+
+.pis-auth-banner--unauthorized,
+.pis-auth-banner--error {
+  color: var(--color-accent-danger);
+}
+
+.pis-auth-banner--ok {
+  color: var(--color-accent-teal);
+}

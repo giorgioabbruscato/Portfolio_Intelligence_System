@@ -1,0 +1,324 @@
+/**
+ * Design tokens from DESIGN.md (Revolut-design-analysis).
+ * Values are 1:1 mappings — do not invent colors/radii/spacing outside this file.
+ *
+ * Typography: Aeonik Pro (display) is proprietary; Inter Display is the documented
+ * substitute per DESIGN.md “Note on Font Substitutes”. Body remains Inter.
+ */
+
+:root {
+  /* —— colors —— */
+  --color-primary: #494fdf;
+  --color-primary-bright: #4f55f1;
+  --color-primary-deep: #3a40c4;
+  --color-on-primary: #ffffff;
+  --color-ink: #191c1f;
+  --color-body: #1f2226;
+  --color-charcoal: #3a3d40;
+  --color-mute: #505a63;
+  --color-ash: #5c5e60;
+  --color-stone: #8d969e;
+  --color-faint: #c9c9cd;
+  --color-on-dark: #ffffff;
+  --color-on-dark-mute: rgba(255, 255, 255, 0.72);
+  --color-canvas-light: #ffffff;
+  --color-canvas-dark: #000000;
+  --color-surface-soft: #f4f4f4;
+  --color-surface-card: #ffffff;
+  --color-surface-deep: #0a0a0a;
+  --color-surface-elevated: #16181a;
+  --color-hairline-light: #e2e2e7;
+  --color-hairline-dark: rgba(255, 255, 255, 0.12);
+  --color-hairline-strong: #191c1f;
+  --color-divider-soft: rgba(255, 255, 255, 0.06);
+  --color-accent-teal: #00a87e;
+  --color-accent-blue-link: #376cd5;
+  --color-accent-light-blue: #007bc2;
+  --color-accent-light-green: #428619;
+  --color-accent-green-text: #006400;
+  --color-accent-yellow: #b09000;
+  --color-accent-warning: #ec7e00;
+  --color-accent-pink: #e61e49;
+  --color-accent-danger: #e23b4a;
+  --color-accent-deep-red: #8b0000;
+  --color-accent-brown: #936d62;
+  --color-link: #376cd5;
+
+  /* —— typography: font families —— */
+  --font-display: "Inter Display", Inter, sans-serif;
+  --font-body: Inter, sans-serif;
+
+  /* —— typography: display-xxl —— */
+  --type-display-xxl-family: var(--font-display);
+  --type-display-xxl-size: 136px;
+  --type-display-xxl-weight: 500;
+  --type-display-xxl-line-height: 1;
+  --type-display-xxl-letter-spacing: -2.72px;
+
+  /* —— typography: display-xl —— */
+  --type-display-xl-family: var(--font-display);
+  --type-display-xl-size: 80px;
+  --type-display-xl-weight: 500;
+  --type-display-xl-line-height: 1;
+  --type-display-xl-letter-spacing: -0.8px;
+
+  /* —— typography: display-lg —— */
+  --type-display-lg-family: var(--font-display);
+  --type-display-lg-size: 48px;
+  --type-display-lg-weight: 500;
+  --type-display-lg-line-height: 1.21;
+  --type-display-lg-letter-spacing: -0.48px;
+
+  /* —— typography: display-md —— */
+  --type-display-md-family: var(--font-display);
+  --type-display-md-size: 40px;
+  --type-display-md-weight: 500;
+  --type-display-md-line-height: 1.2;
+  --type-display-md-letter-spacing: -0.4px;
+
+  /* —— typography: heading-lg —— */
+  --type-heading-lg-family: var(--font-display);
+  --type-heading-lg-size: 32px;
+  --type-heading-lg-weight: 500;
+  --type-heading-lg-line-height: 1.19;
+  --type-heading-lg-letter-spacing: -0.32px;
+
+  /* —— typography: heading-md —— */
+  --type-heading-md-family: var(--font-display);
+  --type-heading-md-size: 24px;
+  --type-heading-md-weight: 500;
+  --type-heading-md-line-height: 1.33;
+  --type-heading-md-letter-spacing: 0;
+
+  /* —— typography: heading-sm —— */
+  --type-heading-sm-family: var(--font-display);
+  --type-heading-sm-size: 20px;
+  --type-heading-sm-weight: 500;
+  --type-heading-sm-line-height: 1.4;
+  --type-heading-sm-letter-spacing: 0;
+
+  /* —— typography: body-lg —— */
+  --type-body-lg-family: var(--font-body);
+  --type-body-lg-size: 18px;
+  --type-body-lg-weight: 400;
+  --type-body-lg-line-height: 1.56;
+  --type-body-lg-letter-spacing: -0.09px;
+
+  /* —— typography: body-md —— */
+  --type-body-md-family: var(--font-body);
+  --type-body-md-size: 16px;
+  --type-body-md-weight: 400;
+  --type-body-md-line-height: 1.5;
+  --type-body-md-letter-spacing: 0.24px;
+
+  /* —— typography: body-md-bold —— */
+  --type-body-md-bold-family: var(--font-body);
+  --type-body-md-bold-size: 16px;
+  --type-body-md-bold-weight: 600;
+  --type-body-md-bold-line-height: 1.5;
+  --type-body-md-bold-letter-spacing: 0.16px;
+
+  /* —— typography: body-sm —— */
+  --type-body-sm-family: var(--font-body);
+  --type-body-sm-size: 14px;
+  --type-body-sm-weight: 400;
+  --type-body-sm-line-height: 1.43;
+  --type-body-sm-letter-spacing: 0;
+
+  /* —— typography: button-lg —— */
+  --type-button-lg-family: var(--font-display);
+  --type-button-lg-size: 20px;
+  --type-button-lg-weight: 500;
+  --type-button-lg-line-height: 1.4;
+  --type-button-lg-letter-spacing: 0;
+
+  /* —— typography: button-md —— */
+  --type-button-md-family: var(--font-body);
+  --type-button-md-size: 16px;
+  --type-button-md-weight: 600;
+  --type-button-md-line-height: 1.5;
+  --type-button-md-letter-spacing: 0.24px;
+
+  /* —— typography: button-sm —— */
+  --type-button-sm-family: var(--font-body);
+  --type-button-sm-size: 14px;
+  --type-button-sm-weight: 600;
+  --type-button-sm-line-height: 1.43;
+  --type-button-sm-letter-spacing: 0;
+
+  /* —— typography: caption —— */
+  --type-caption-family: var(--font-body);
+  --type-caption-size: 13px;
+  --type-caption-weight: 400;
+  --type-caption-line-height: 1.4;
+  --type-caption-letter-spacing: 0;
+
+  /* —— typography: link-emph —— */
+  --type-link-emph-family: var(--font-body);
+  --type-link-emph-size: 16px;
+  --type-link-emph-weight: 700;
+  --type-link-emph-line-height: 1.5;
+  --type-link-emph-letter-spacing: 0.24px;
+
+  /* —— rounded —— */
+  --rounded-none: 0px;
+  --rounded-sm: 8px;
+  --rounded-md: 12px;
+  --rounded-lg: 20px;
+  --rounded-xl: 28px;
+  --rounded-full: 9999px;
+
+  /* —— spacing —— */
+  --spacing-xxs: 4px;
+  --spacing-xs: 6px;
+  --spacing-sm: 8px;
+  --spacing-md: 14px;
+  --spacing-lg: 16px;
+  --spacing-xl: 24px;
+  --spacing-xxl: 32px;
+  --spacing-xxxl: 48px;
+  --spacing-block: 80px;
+  --spacing-section: 88px;
+  --spacing-band: 120px;
+
+  /* —— components: button-primary —— */
+  --component-button-primary-bg: var(--color-canvas-light);
+  --component-button-primary-text: var(--color-canvas-dark);
+  --component-button-primary-rounded: var(--rounded-full);
+  --component-button-primary-padding: 14px 28px;
+  --component-button-primary-height: 48px;
+
+  /* —— components: button-primary-pressed —— */
+  --component-button-primary-pressed-bg: var(--color-faint);
+  --component-button-primary-pressed-text: var(--color-canvas-dark);
+  --component-button-primary-pressed-rounded: var(--rounded-full);
+
+  /* —— components: button-dark —— */
+  --component-button-dark-bg: var(--color-canvas-dark);
+  --component-button-dark-text: var(--color-on-dark);
+  --component-button-dark-rounded: var(--rounded-full);
+  --component-button-dark-padding: 14px 28px;
+  --component-button-dark-height: 48px;
+
+  /* —— components: button-soft —— */
+  --component-button-soft-bg: var(--color-surface-soft);
+  --component-button-soft-text: var(--color-ink);
+  --component-button-soft-rounded: var(--rounded-full);
+  --component-button-soft-padding: 14px 28px;
+  --component-button-soft-height: 48px;
+
+  /* —— components: button-outline-light —— */
+  --component-button-outline-light-bg: var(--color-canvas-light);
+  --component-button-outline-light-text: var(--color-ink);
+  --component-button-outline-light-border: var(--color-hairline-strong);
+  --component-button-outline-light-rounded: var(--rounded-full);
+  --component-button-outline-light-padding: 13px 27px;
+  --component-button-outline-light-height: 48px;
+
+  /* —— components: button-outline-dark —— */
+  --component-button-outline-dark-bg: var(--color-canvas-dark);
+  --component-button-outline-dark-text: var(--color-on-dark);
+  --component-button-outline-dark-border: var(--color-on-dark);
+  --component-button-outline-dark-rounded: var(--rounded-full);
+  --component-button-outline-dark-padding: 13px 27px;
+  --component-button-outline-dark-height: 48px;
+
+  /* —— components: button-pill-sm —— */
+  --component-button-pill-sm-bg: var(--color-surface-soft);
+  --component-button-pill-sm-text: var(--color-ink);
+  --component-button-pill-sm-rounded: var(--rounded-full);
+  --component-button-pill-sm-padding: 8px 16px;
+  --component-button-pill-sm-height: 36px;
+
+  /* —— components: text-input —— */
+  --component-text-input-bg: var(--color-canvas-light);
+  --component-text-input-text: var(--color-ink);
+  --component-text-input-border: var(--color-hairline-light);
+  --component-text-input-rounded: var(--rounded-md);
+  --component-text-input-padding: 14px 16px;
+  --component-text-input-height: 56px;
+
+  /* —— components: hero-band-dark —— */
+  --component-hero-band-dark-bg: var(--color-canvas-dark);
+  --component-hero-band-dark-text: var(--color-on-dark);
+  --component-hero-band-dark-rounded: var(--rounded-none);
+  --component-hero-band-dark-padding: 88px 24px;
+
+  /* —— components: hero-band-photo —— */
+  --component-hero-band-photo-bg: var(--color-canvas-dark);
+  --component-hero-band-photo-text: var(--color-on-dark);
+  --component-hero-band-photo-rounded: var(--rounded-none);
+  --component-hero-band-photo-padding: 0;
+
+  /* —— components: feature-card-light —— */
+  --component-feature-card-light-bg: var(--color-canvas-light);
+  --component-feature-card-light-text: var(--color-ink);
+  --component-feature-card-light-rounded: var(--rounded-lg);
+  --component-feature-card-light-padding: 32px;
+
+  /* —— components: feature-card-dark —— */
+  --component-feature-card-dark-bg: var(--color-surface-elevated);
+  --component-feature-card-dark-text: var(--color-on-dark);
+  --component-feature-card-dark-rounded: var(--rounded-lg);
+  --component-feature-card-dark-padding: 32px;
+
+  /* —— components: plan-card —— */
+  --component-plan-card-bg: var(--color-surface-elevated);
+  --component-plan-card-text: var(--color-on-dark);
+  --component-plan-card-rounded: var(--rounded-lg);
+  --component-plan-card-padding: 32px;
+
+  /* —— components: plan-card-featured —— */
+  --component-plan-card-featured-bg: var(--color-primary);
+  --component-plan-card-featured-text: var(--color-on-primary);
+  --component-plan-card-featured-rounded: var(--rounded-lg);
+  --component-plan-card-featured-padding: 32px;
+
+  /* —— components: product-mockup —— */
+  --component-product-mockup-bg: var(--color-canvas-dark);
+  --component-product-mockup-text: var(--color-on-dark);
+  --component-product-mockup-rounded: var(--rounded-xl);
+  --component-product-mockup-padding: 48px;
+
+  /* —— components: download-tile —— */
+  --component-download-tile-bg: var(--color-surface-soft);
+  --component-download-tile-text: var(--color-ink);
+  --component-download-tile-rounded: var(--rounded-md);
+  --component-download-tile-padding: 12px 20px;
+  --component-download-tile-height: 56px;
+
+  /* —— components: badge-tag —— */
+  --component-badge-tag-bg: var(--color-surface-soft);
+  --component-badge-tag-text: var(--color-ink);
+  --component-badge-tag-rounded: var(--rounded-full);
+  --component-badge-tag-padding: 4px 12px;
+
+  /* —— components: badge-feature —— */
+  --component-badge-feature-bg: var(--color-primary);
+  --component-badge-feature-text: var(--color-on-primary);
+  --component-badge-feature-rounded: var(--rounded-full);
+  --component-badge-feature-padding: 4px 12px;
+
+  /* —— components: nav-bar —— */
+  --component-nav-bar-bg: var(--color-canvas-dark);
+  --component-nav-bar-text: var(--color-on-dark);
+  --component-nav-bar-rounded: var(--rounded-none);
+  --component-nav-bar-height: 64px;
+
+  /* —— components: sub-nav-pill —— */
+  --component-sub-nav-pill-bg: var(--color-surface-elevated);
+  --component-sub-nav-pill-text: var(--color-on-dark);
+  --component-sub-nav-pill-rounded: var(--rounded-full);
+  --component-sub-nav-pill-padding: 8px 16px;
+
+  /* —— components: footer —— */
+  --component-footer-bg: var(--color-canvas-dark);
+  --component-footer-text: var(--color-on-dark-mute);
+  --component-footer-rounded: var(--rounded-none);
+  --component-footer-padding: 80px 24px;
+
+  /* —— components: app-shell (product SPA chrome) —— */
+  --component-app-shell-bg: var(--color-canvas-dark);
+  --component-app-shell-text: var(--color-on-dark);
+  --component-app-shell-rounded: var(--rounded-none);
+}

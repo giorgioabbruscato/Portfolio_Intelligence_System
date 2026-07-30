@@ -1,4 +1,4 @@
-"""Tests for Advisor context retrieval (holdings + metrics + journal)."""
+"""Tests for Advisor context retrieval (holdings + metrics + news + journal)."""
 
 from datetime import UTC, date, datetime
 
@@ -14,6 +14,7 @@ from pis.models.enums import AssetType
 from pis.models.holding import Holding
 from pis.models.journal_entry import EMBEDDING_DIMENSIONS, JournalEntry
 from pis.models.metrics_snapshot import MetricsSnapshot
+from pis.models.news_item import NewsItem
 
 
 def _basis(index: int) -> list[float]:
@@ -42,6 +43,7 @@ def advisor_ctx_session():
         Holding.__table__,
         MetricsSnapshot.__table__,
         JournalEntry.__table__,
+        NewsItem.__table__,
     ]
     with engine.begin() as conn:
         for table in reversed(tables):
@@ -65,7 +67,14 @@ def test_advisor_context_contains_python_computed_metrics(advisor_ctx_session) -
     asset = Asset(ticker="VWCE", type=AssetType.ETF, currency="EUR", sector="Global")
     advisor_ctx_session.add(asset)
     advisor_ctx_session.flush()
-    advisor_ctx_session.add(Holding(asset_id=asset.id, quantity=10.0, avg_cost=100.0))
+    advisor_ctx_session.add(
+        Holding(
+            portfolio_id="default",
+            asset_id=asset.id,
+            quantity=10.0,
+            avg_cost=100.0,
+        )
+    )
     advisor_ctx_session.add(
         MetricsSnapshot(
             time=datetime(2024, 6, 1, tzinfo=UTC),
@@ -73,6 +82,16 @@ def test_advisor_context_contains_python_computed_metrics(advisor_ctx_session) -
             sharpe=1.25,
             drawdown=-0.04,
             exposures_json={"by_asset": {"VWCE": 1.0}, "by_sector": {"Global": 1.0}},
+        )
+    )
+    advisor_ctx_session.add(
+        NewsItem(
+            ticker="VWCE",
+            title="VWCE AUM hits new high",
+            published_at=datetime(2024, 5, 20, 8, 0, tzinfo=UTC),
+            source="TestWire",
+            url="https://example.com/vwce-aum",
+            summary="Inflows continue",
         )
     )
     advisor_ctx_session.commit()
@@ -98,4 +117,6 @@ def test_advisor_context_contains_python_computed_metrics(advisor_ctx_session) -
     assert prompt["metrics"]["sharpe"] == pytest.approx(1.25)
     assert prompt["metrics"]["drawdown"] == pytest.approx(-0.04)
     assert prompt["metrics"]["exposures_json"]["by_asset"]["VWCE"] == 1.0
+    assert prompt["recent_news"][0]["title"] == "VWCE AUM hits new high"
+    assert prompt["recent_news"][0]["ticker"] == "VWCE"
     assert prompt["similar_journal_entries"][0]["decision"] == "Hold"

@@ -12,7 +12,7 @@ DEFAULT_PORTFOLIO_ID = "default"
 
 
 class Portfolio(Base):
-    """Named portfolio entity (base currency, cash); scopes holdings and metrics."""
+    """Named portfolio entity (base currency, cash, benchmark); scopes holdings/metrics."""
 
     __tablename__ = "portfolios"
 
@@ -24,6 +24,11 @@ class Portfolio(Base):
         nullable=False,
         default=Decimal("0"),
         server_default="0",
+    )
+    benchmark_ticker: Mapped[str | None] = mapped_column(
+        String(32),
+        nullable=True,
+        default=None,
     )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),

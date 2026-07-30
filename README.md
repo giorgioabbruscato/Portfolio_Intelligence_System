@@ -52,10 +52,29 @@ alembic upgrade head
 uvicorn pis.api.main:app --reload --host 0.0.0.0 --port 8000
 ```
 
-### 5. Open the dashboard
-
-- Dashboard: [http://127.0.0.1:8000/dashboard](http://127.0.0.1:8000/dashboard)
 - Health: [http://127.0.0.1:8000/health](http://127.0.0.1:8000/health)
+- Product UI (React SPA): [http://127.0.0.1:8000/app/](http://127.0.0.1:8000/app/) after `npm run build` with `SERVE_FRONTEND=true` (or Vite on port 5173 in dev). `GET /dashboard` redirects here (Jinja MVP removed).
+
+### 5. Start the React frontend (optional SPA)
+
+Node.js 20+ recommended. The SPA lives in `frontend/` and talks to the API over HTTP (separate process from uvicorn).
+
+```bash
+cd frontend
+cp .env.example .env   # optional; defaults match local uvicorn
+npm install
+npm run dev            # Vite; typically http://127.0.0.1:5173
+```
+
+| Variable | Where | Purpose |
+|----------|--------|---------|
+| `VITE_API_BASE_URL` | `frontend/.env` | API origin for the SPA (placeholder: `http://127.0.0.1:8000`) |
+| `PIS_API_KEY` | repo root `.env` | When set, write/advise routes require header `X-API-Key` (same value). Leave empty for open local/dev. |
+| `VITE_PIS_API_KEY` | `frontend/.env` | Optional client copy of the API key for the SPA to send as `X-API-Key`. The SPA can also store a key in local UI settings (`localStorage`). **Never commit real keys.** |
+
+Template files: [`.env.example`](.env.example) (API) and [`frontend/.env.example`](frontend/.env.example) (Vite). Do not put secrets in the repo; keep real values only in local `.env` files (gitignored).
+
+**Prod (same origin):** after `npm run build`, set `SERVE_FRONTEND=true` (default) so uvicorn mounts `frontend/dist` at [`/app`](http://127.0.0.1:8000/app/) (`StaticFiles` + SPA fallback). `/health` and JSON API routes are unchanged. Dev still uses Vite on port 5173 with CORS (`CORS_ORIGINS`).
 
 ## Human-in-the-loop API flow
 
@@ -70,7 +89,7 @@ With the API running, the intended path is **fetch → metrics → advise → co
 | Advise | `POST` | `/advisor/advise` | Proposal text only; **no** holdings mutation |
 | Confirm (HITL) | `POST` | `/decisions/confirm` | Writes `journal_entries`; **no** holdings mutation |
 | Journal search | `GET` | `/journal/search` | Vector similarity over past decisions |
-| Dashboard | `GET` | `/dashboard` | Holdings + metrics + confirm form |
+| UI (SPA) | `GET` | `/app/` | React SPA (prod mount); `GET /dashboard` → 302 here |
 
 Docker Compose details (stop, reset volume, extensions): [`README_SETUP.md`](README_SETUP.md). Full agent design: [`docs/architecture.md`](docs/architecture.md).
 
@@ -106,7 +125,7 @@ curl -s -X POST http://127.0.0.1:8000/decisions/confirm \
 curl -s 'http://127.0.0.1:8000/journal/search?q=hold%20vwce&top_k=3'
 ```
 
-Same path is available in the UI at [http://127.0.0.1:8000/dashboard](http://127.0.0.1:8000/dashboard). There is no automatic trade execution.
+Same path is available in the SPA at [http://127.0.0.1:8000/app/](http://127.0.0.1:8000/app/) (or Vite `npm run dev`). `GET /dashboard` redirects to `/app/`. There is no automatic trade execution.
 
 ## Scheduled price fetch
 
@@ -170,3 +189,4 @@ No `OPENAI_API_KEY` is required in CI (`EMBEDDING_PROVIDER=fake`, `LLM_PROVIDER=
 | [`requirements.lock`](requirements.lock) | Pinned transitive deps (`pip install -e ".[dev]" -c requirements.lock`) |
 | [`TODO.md`](TODO.md) | MVP / post-MVP checklist |
 | [`.env.example`](.env.example) | Env template (no real secrets) |
+| [`frontend/.env.example`](frontend/.env.example) | Vite SPA placeholders (`VITE_API_BASE_URL`, `VITE_PIS_API_KEY`) |

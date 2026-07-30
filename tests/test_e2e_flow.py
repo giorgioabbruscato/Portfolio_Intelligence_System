@@ -28,9 +28,13 @@ def test_e2e_fetch_analytics_advise_confirm_journal_search() -> None:
         sharpe=1.2,
         drawdown=-0.05,
         exposures_json={"by_asset": {"VWCE": 1.0}, "by_sector": {"Global": 1.0}},
+        hhi=None,
+        beta=None,
+        extended_json=None,
     )
 
     advisor = MagicMock()
+    advisor.last_journal_entry = None
     advisor.advise.return_value = AdvisorProposal(
         proposal="Hold VWCE",
         rationale="Metrics acceptable",
@@ -43,7 +47,9 @@ def test_e2e_fetch_analytics_advise_confirm_journal_search() -> None:
         date=date(2024, 6, 2),
         decision="Confirmed: Hold VWCE",
         reasoning_text="User accepted advisor proposal",
-        outcome_json={"status": "confirmed"},
+        outcome_json={"status": "accepted"},
+        status="accepted",
+        proposal_json=None,
     )
     journal = MagicMock()
     journal.save_entry.return_value = journal_entry
@@ -56,12 +62,19 @@ def test_e2e_fetch_analytics_advise_confirm_journal_search() -> None:
     app.dependency_overrides[get_journal_agent] = lambda: journal
 
     # decisions/confirm also counts holdings via get_db_session — stub empty holdings.
+    # metrics/advise require an existing portfolio row.
     from pis.api.deps import get_db_session
+    from pis.models.portfolio import DEFAULT_PORTFOLIO_ID, Portfolio
 
     def _session():
         session = MagicMock()
         session.scalars.return_value.all.return_value = []
         session.scalar.return_value = 0
+        session.get.return_value = Portfolio(
+            id=DEFAULT_PORTFOLIO_ID,
+            name="Default",
+            base_currency="USD",
+        )
         yield session
 
     app.dependency_overrides[get_db_session] = _session
@@ -91,6 +104,6 @@ def test_e2e_fetch_analytics_advise_confirm_journal_search() -> None:
 
     market.fetch_and_store.assert_called_once()
     analytics.latest_snapshot.assert_called()
-    advisor.advise.assert_called_once_with("default", "Rebalance?")
+    advisor.advise.assert_called_once_with("default", "Rebalance?", persist=True)
     journal.save_entry.assert_called()
     journal.search_similar.assert_called_once_with("hold vwce", top_k=1)

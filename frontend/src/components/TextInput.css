@@ -1,0 +1,47 @@
+/* DESIGN.md text-input component tokens. */
+
+.pis-text-input-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-xs);
+  width: 100%;
+}
+
+.pis-text-input-label {
+  font-family: var(--type-body-sm-family);
+  font-size: var(--type-body-sm-size);
+  font-weight: var(--type-body-sm-weight);
+  line-height: var(--type-body-sm-line-height);
+  color: var(--color-mute);
+}
+
+.pis-text-input {
+  box-sizing: border-box;
+  width: 100%;
+  margin: 0;
+  background-color: var(--component-text-input-bg);
+  color: var(--component-text-input-text);
+  font-family: var(--type-body-md-family);
+  font-size: var(--type-body-md-size);
+  font-weight: var(--type-body-md-weight);
+  line-height: var(--type-body-md-line-height);
+  letter-spacing: var(--type-body-md-letter-spacing);
+  border: 1px solid var(--component-text-input-border);
+  border-radius: var(--component-text-input-rounded);
+  padding: var(--component-text-input-padding);
+  height: var(--component-text-input-height);
+}
+
+.pis-text-input::placeholder {
+  color: var(--color-stone);
+}
+
+.pis-text-input:focus {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.pis-text-input:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}

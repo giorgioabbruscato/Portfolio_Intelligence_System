@@ -17,13 +17,10 @@ ROUTES_DIR = Path(__file__).resolve().parents[1] / "src" / "pis" / "api"
 
 
 def test_app_routes_have_no_trade_or_order_endpoints() -> None:
+    """OpenAPI paths cover included routers (app.routes may nest _IncludedRouter)."""
     app = create_app(settings=get_settings(), engine=MagicMock())
     offenders = sorted(
-        {
-            route.path
-            for route in app.routes
-            if hasattr(route, "path") and FORBIDDEN_PATH_RE.search(route.path)
-        }
+        path for path in app.openapi()["paths"] if FORBIDDEN_PATH_RE.search(path)
     )
     assert not offenders, f"forbidden execution routes registered: {offenders}"
 

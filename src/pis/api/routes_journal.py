@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 from pis.agents.journal.agent import JournalAgent
 from pis.agents.journal.embeddings import get_embedding_provider
 from pis.api.deps import get_db_session, require_api_key
+from pis.models.enums import DecisionStatus
 
 router = APIRouter(prefix="/journal", tags=["journal"])
 
@@ -21,6 +22,9 @@ class JournalEntryCreate(BaseModel):
     reasoning_text: str = Field(..., min_length=1)
     outcome_json: dict[str, Any] | None = None
     entry_date: date | None = None
+    status: DecisionStatus | None = None
+    proposal_json: dict[str, Any] | None = None
+    portfolio_id: str | None = Field(default=None, min_length=1, max_length=64)
 
 
 class JournalOutcomeUpdate(BaseModel):
@@ -40,6 +44,9 @@ class JournalEntryOut(BaseModel):
     decision: str
     reasoning_text: str
     outcome_json: dict[str, Any] | None = None
+    status: DecisionStatus | None = None
+    proposal_json: dict[str, Any] | None = None
+    portfolio_id: str | None = None
 
 
 class JournalSearchResponse(BaseModel):
@@ -65,6 +72,9 @@ def create_entry(
         body.reasoning_text,
         body.outcome_json,
         entry_date=body.entry_date,
+        status=body.status,
+        proposal_json=body.proposal_json,
+        portfolio_id=body.portfolio_id,
     )
     return JournalEntryOut.model_validate(entry)
 

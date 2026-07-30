@@ -20,3 +20,7 @@ class MetricsSnapshot(Base):
     sharpe: Mapped[float | None] = mapped_column(Float, nullable=True)
     drawdown: Mapped[float | None] = mapped_column(Float, nullable=True)
     exposures_json: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
+    # Extended risk depth (§13): scalars + nested series/matrices from Analytics.
+    hhi: Mapped[float | None] = mapped_column(Float, nullable=True)
+    beta: Mapped[float | None] = mapped_column(Float, nullable=True)
+    extended_json: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)

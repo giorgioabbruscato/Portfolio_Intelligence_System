@@ -14,8 +14,12 @@ EXPECTED_TABLES = {
     "assets",
     "holdings",
     "market_prices",
+    "fx_rates",
     "journal_entries",
     "metrics_snapshot",
+    "portfolios",
+    "news_items",
+    "fundamentals_snapshots",
 }
 
 
@@ -23,8 +27,12 @@ def _drop_app_schema(engine) -> None:
     with engine.begin() as conn:
         conn.execute(text("DROP TABLE IF EXISTS holdings CASCADE"))
         conn.execute(text("DROP TABLE IF EXISTS market_prices CASCADE"))
+        conn.execute(text("DROP TABLE IF EXISTS fx_rates CASCADE"))
         conn.execute(text("DROP TABLE IF EXISTS journal_entries CASCADE"))
         conn.execute(text("DROP TABLE IF EXISTS metrics_snapshot CASCADE"))
+        conn.execute(text("DROP TABLE IF EXISTS portfolios CASCADE"))
+        conn.execute(text("DROP TABLE IF EXISTS news_items CASCADE"))
+        conn.execute(text("DROP TABLE IF EXISTS fundamentals_snapshots CASCADE"))
         conn.execute(text("DROP TABLE IF EXISTS assets CASCADE"))
         conn.execute(text("DROP TABLE IF EXISTS alembic_version CASCADE"))
 

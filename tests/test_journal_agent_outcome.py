@@ -7,6 +7,7 @@ from pis.agents.journal.agent import JournalAgent
 from pis.agents.journal.embeddings import FakeEmbeddingProvider
 from pis.db.engine import create_db_engine, create_session_factory
 from pis.models.base import Base
+from pis.models.enums import DecisionStatus
 from pis.models.journal_entry import JournalEntry
 
 
@@ -35,6 +36,7 @@ def test_update_outcome_persists_new_json(journal_session) -> None:
         decision="Hold VWCE",
         reasoning_text="Stay the course",
         outcome_json=None,
+        status=DecisionStatus.ACCEPTED,
     )
 
     updated = agent.update_outcome(
@@ -44,5 +46,7 @@ def test_update_outcome_persists_new_json(journal_session) -> None:
     reloaded = journal_session.get(JournalEntry, entry.id)
 
     assert updated.outcome_json == {"status": "confirmed", "result": "no_trade"}
+    assert updated.status is DecisionStatus.OUTCOME_RECORDED
     assert reloaded is not None
     assert reloaded.outcome_json == {"status": "confirmed", "result": "no_trade"}
+    assert reloaded.status is DecisionStatus.OUTCOME_RECORDED

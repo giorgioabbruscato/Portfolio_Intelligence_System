@@ -53,6 +53,8 @@ def test_journal_patch_outcome_reflected_in_search() -> None:
         decision="Hold VWCE",
         reasoning_text="Stay invested",
         outcome_json=None,
+        status="accepted",
+        proposal_json=None,
     )
     new_outcome = {"status": "confirmed", "result": "no_trade"}
     updated = SimpleNamespace(
@@ -61,6 +63,8 @@ def test_journal_patch_outcome_reflected_in_search() -> None:
         decision="Hold VWCE",
         reasoning_text="Stay invested",
         outcome_json=new_outcome,
+        status="outcome_recorded",
+        proposal_json=None,
     )
     mock_agent = MagicMock()
     mock_agent.save_entry.return_value = saved
@@ -90,10 +94,12 @@ def test_journal_patch_outcome_reflected_in_search() -> None:
 
     assert patch_resp.status_code == 200
     assert patch_resp.json()["outcome_json"] == new_outcome
+    assert patch_resp.json()["status"] == "outcome_recorded"
     mock_agent.update_outcome.assert_called_once_with(entry_id, new_outcome)
 
     assert search_resp.status_code == 200
     assert search_resp.json()["results"][0]["outcome_json"] == new_outcome
+    assert search_resp.json()["results"][0]["status"] == "outcome_recorded"
 
 
 def test_journal_patch_outcome_missing_id_returns_404() -> None:

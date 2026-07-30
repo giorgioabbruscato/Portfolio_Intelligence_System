@@ -22,22 +22,24 @@ Never declare a TODO item complete on edit alone. Fail closed: if any step fails
 ## Steps
 
 1. Read the item’s **Verifica** line in `TODO.md`. Run the documented test or check and confirm it passes.
-2. From the repo root, run the unit gate:
+2. If the item is in **§24+** (see `TODO.md` intro): confirm relevant documentation was updated for the change (architecture / schema / api / agents / configuration / README / `.env.example` as applicable). If docs are missing or contradict the code, fail closed — do not mark `- [x]`.
+3. From the repo root, run the unit gate:
    ```bash
    bash scripts/verify_gate.sh
    ```
-3. If the item’s Verifica or work needs the Docker DB / `@pytest.mark.integration`, also run:
+4. If the item’s Verifica or work needs the Docker DB / `@pytest.mark.integration`, also run:
    ```bash
    VERIFY_INTEGRATION=1 bash scripts/verify_gate.sh
    ```
    Ensure `docker compose up -d` is healthy first; if DB is down, stop and report — do not mark done.
-4. If the working tree or staged diff touches `src/pis/agents/market/` or `src/pis/agents/analytics/`, follow `.cursor/skills/agent-isolation-check/` (or rely on `verify_gate.sh`, which fails on forbidden imports under those trees when they appear in the diff or when `FORCE_ISOLATION=1`).
-5. Only if the user asked to commit or open a PR: follow `.cursor/skills/secret-hygiene-check/`.
-6. If every applicable step passed, the change may be marked done. If any step failed: do **not** mark `- [x]`; fix and re-run from step 1, or stop and report the failure.
+5. If the working tree or staged diff touches `src/pis/agents/market/` or `src/pis/agents/analytics/`, follow `.cursor/skills/agent-isolation-check/` (or rely on `verify_gate.sh`, which fails on forbidden imports under those trees when they appear in the diff or when `FORCE_ISOLATION=1`).
+6. Only if the user asked to commit or open a PR: follow `.cursor/skills/secret-hygiene-check/`.
+7. If every applicable step passed, the change may be marked done. If any step failed: do **not** mark `- [x]`; fix and re-run from step 1, or stop and report the failure.
 
 ## Fail closed
 
 - Verifica unmet → incomplete.
+- §24+ without matching docs update when behavior/API/schema/config changed → incomplete.
 - `verify_gate.sh` non-zero → incomplete.
 - Isolation or secret check fail → incomplete / do not commit.
 - Ambiguous human decision (HITL, trade, secrets, `.env`) → stop; do not guess.

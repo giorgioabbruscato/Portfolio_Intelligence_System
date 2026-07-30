@@ -12,13 +12,22 @@ from pis.models.asset import Asset
 from pis.models.base import Base
 from pis.models.enums import AssetType
 from pis.models.holding import Holding
+from pis.models.portfolio import DEFAULT_PORTFOLIO_ID, Portfolio
+
+
+def _seed_portfolios(session, *portfolio_ids: str) -> None:
+    for pid in portfolio_ids:
+        session.add(
+            Portfolio(id=pid, name=pid, base_currency="USD"),
+        )
+    session.flush()
 
 
 @pytest.fixture
 def portfolio_client():
     settings = get_settings()
     engine = create_db_engine(settings.database_url)
-    tables = [Asset.__table__, Holding.__table__]
+    tables = [Portfolio.__table__, Asset.__table__, Holding.__table__]
     with engine.begin() as conn:
         for table in reversed(tables):
             conn.execute(text(f"DROP TABLE IF EXISTS {table.name} CASCADE"))
@@ -26,6 +35,7 @@ def portfolio_client():
 
     factory = create_session_factory(engine)
     session = factory()
+    _seed_portfolios(session, DEFAULT_PORTFOLIO_ID)
     asset = Asset(ticker="VWCE", type=AssetType.ETF, currency="EUR", sector="Global")
     session.add(asset)
     session.flush()
@@ -54,8 +64,13 @@ def sqlite_portfolio_client():
         connect_args={"check_same_thread": False},
         poolclass=StaticPool,
     )
-    tables = [Asset.__table__, Holding.__table__]
+    tables = [Portfolio.__table__, Asset.__table__, Holding.__table__]
     Base.metadata.create_all(engine, tables=tables)
+    factory = create_session_factory(engine)
+    session = factory()
+    _seed_portfolios(session, DEFAULT_PORTFOLIO_ID, "alpha", "beta")
+    session.commit()
+    session.close()
     app = create_app(settings=get_settings(), engine=engine)
     with TestClient(app) as client:
         yield client
@@ -246,6 +261,9 @@ def test_holdings_and_metrics_scoped_by_portfolio_id(sqlite_portfolio_client) ->
     snap_a.sharpe = 1.1
     snap_a.drawdown = -0.05
     snap_a.exposures_json = {"by_asset": {"AAPL": 1.0}, "by_sector": {"Tech": 1.0}}
+    snap_a.hhi = None
+    snap_a.beta = None
+    snap_a.extended_json = None
 
     snap_b = MagicMock()
     snap_b.time = datetime(2024, 6, 1, tzinfo=UTC)
@@ -253,6 +271,9 @@ def test_holdings_and_metrics_scoped_by_portfolio_id(sqlite_portfolio_client) ->
     snap_b.sharpe = 0.4
     snap_b.drawdown = -0.12
     snap_b.exposures_json = {"by_asset": {"VWCE": 1.0}, "by_sector": {"Global": 1.0}}
+    snap_b.hhi = None
+    snap_b.beta = None
+    snap_b.extended_json = None
 
     mock_analytics = MagicMock()
 
@@ -262,6 +283,7 @@ def test_holdings_and_metrics_scoped_by_portfolio_id(sqlite_portfolio_client) ->
     mock_analytics.latest_snapshot.side_effect = _latest
 
     mock_advisor = MagicMock()
+    mock_advisor.last_journal_entry = None
     mock_advisor.advise.return_value = AdvisorProposal(
         proposal="Hold",
         rationale="Scoped",
@@ -296,8 +318,8 @@ def test_holdings_and_metrics_scoped_by_portfolio_id(sqlite_portfolio_client) ->
             json={"portfolio_id": "beta", "query_text": "Review beta"},
         )
         assert advise_a.status_code == 200 and advise_b.status_code == 200
-        mock_advisor.advise.assert_any_call("alpha", "Review alpha")
-        mock_advisor.advise.assert_any_call("beta", "Review beta")
+        mock_advisor.advise.assert_any_call("alpha", "Review alpha", persist=True)
+        mock_advisor.advise.assert_any_call("beta", "Review beta", persist=True)
     finally:
         app.dependency_overrides.pop(get_analytics_agent, None)
         app.dependency_overrides.pop(get_advisor_agent, None)

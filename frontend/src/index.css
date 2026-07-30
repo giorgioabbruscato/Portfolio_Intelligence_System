@@ -1,0 +1,35 @@
+@import './styles/tokens.css';
+
+/* App chrome: consume DESIGN.md tokens only (see tokens.css). */
+:root {
+  font-family: var(--font-body);
+  line-height: var(--type-body-md-line-height);
+  font-weight: var(--type-body-md-weight);
+  letter-spacing: var(--type-body-md-letter-spacing);
+  color: var(--color-on-dark);
+  background-color: var(--color-canvas-dark);
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+}
+
+#root {
+  min-height: 100vh;
+}
+
+a {
+  color: var(--color-link);
+}

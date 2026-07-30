@@ -1,0 +1,161 @@
+/* Decisions HITL — DESIGN.md tokens; proposta / conferma / rifiuta (no order CTA). */
+
+.pis-decisions__lede {
+  margin: 0 0 var(--spacing-xl);
+}
+
+.pis-decisions__section {
+  margin-top: var(--spacing-xxl);
+}
+
+.pis-decisions__section-title {
+  font-family: var(--type-heading-sm-family);
+  font-size: var(--type-heading-sm-size);
+  font-weight: var(--type-heading-sm-weight);
+  line-height: var(--type-heading-sm-line-height);
+  letter-spacing: var(--type-heading-sm-letter-spacing);
+  margin: 0 0 var(--spacing-md);
+  color: var(--color-on-dark);
+}
+
+.pis-decisions__section-title--light {
+  color: var(--color-ink);
+}
+
+.pis-decisions__proposal {
+  margin-top: var(--spacing-xxl);
+  padding: var(--spacing-xxl);
+  background-color: var(--color-surface-elevated);
+  border-radius: var(--rounded-lg);
+  border: 1px solid var(--color-hairline-dark);
+}
+
+.pis-decisions__proposal-kicker {
+  font-family: var(--font-body);
+  font-size: var(--type-caption-size);
+  font-weight: var(--type-caption-weight);
+  line-height: var(--type-caption-line-height);
+  color: var(--color-on-dark-mute);
+  margin: 0 0 var(--spacing-sm);
+  letter-spacing: 0.24px;
+  text-transform: uppercase;
+}
+
+.pis-decisions__proposal-text,
+.pis-decisions__proposal-rationale {
+  font-family: var(--font-body);
+  font-size: var(--type-body-md-size);
+  font-weight: var(--type-body-md-weight);
+  line-height: var(--type-body-md-line-height);
+  letter-spacing: var(--type-body-md-letter-spacing);
+  color: var(--color-on-dark);
+  margin: 0 0 var(--spacing-md);
+  white-space: pre-wrap;
+}
+
+.pis-decisions__proposal-rationale {
+  color: var(--color-on-dark-mute);
+}
+
+.pis-decisions__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-md);
+  margin-top: var(--spacing-xl);
+}
+
+.pis-decisions__status {
+  font-family: var(--font-body);
+  font-size: var(--type-body-sm-size);
+  font-weight: var(--type-body-sm-weight);
+  line-height: var(--type-body-sm-line-height);
+  margin: 0;
+}
+
+.pis-decisions__status--error {
+  color: var(--color-accent-danger);
+}
+
+.pis-decisions__result {
+  padding: var(--spacing-xl);
+  background-color: var(--color-surface-soft);
+  border-radius: var(--rounded-lg);
+}
+
+.pis-decisions__result-summary {
+  margin: 0 0 var(--spacing-md);
+  font-family: var(--font-body);
+  font-size: var(--type-body-sm-size);
+  font-weight: var(--type-body-sm-weight);
+  line-height: var(--type-body-sm-line-height);
+  color: var(--color-mute);
+}
+
+.pis-decisions__result-decision {
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: var(--type-body-md-size);
+  font-weight: 600;
+  line-height: var(--type-body-md-line-height);
+  letter-spacing: var(--type-body-md-letter-spacing);
+  color: var(--color-ink);
+}
+
+.pis-decisions__outcome-json {
+  margin: var(--spacing-md) 0 0;
+  padding: var(--spacing-md);
+  background-color: var(--color-canvas-light);
+  border: 1px solid var(--color-hairline-light);
+  border-radius: var(--rounded-md);
+  font-family: var(--font-body);
+  font-size: var(--type-body-sm-size);
+  font-weight: var(--type-body-sm-weight);
+  line-height: var(--type-body-sm-line-height);
+  color: var(--color-ink);
+  white-space: pre-wrap;
+  overflow-x: auto;
+}
+
+.pis-decisions__outcome {
+  margin-top: var(--spacing-xxl);
+  padding-top: var(--spacing-xxl);
+  border-top: 1px solid var(--color-hairline-light);
+}
+
+.pis-decisions__outcome-title {
+  font-family: var(--type-heading-sm-family);
+  font-size: var(--type-heading-sm-size);
+  font-weight: var(--type-heading-sm-weight);
+  line-height: var(--type-heading-sm-line-height);
+  letter-spacing: var(--type-heading-sm-letter-spacing);
+  margin: 0 0 var(--spacing-md);
+  color: var(--color-ink);
+}
+
+.pis-decisions__outcome-lede {
+  margin: 0 0 var(--spacing-lg);
+  font-family: var(--font-body);
+  font-size: var(--type-body-sm-size);
+  font-weight: var(--type-body-sm-weight);
+  line-height: var(--type-body-sm-line-height);
+  color: var(--color-mute);
+}
+
+.pis-decisions__outcome-form {
+  display: grid;
+  gap: var(--spacing-lg);
+  max-width: 28rem;
+}
+
+.pis-decisions__outcome-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-md);
+}
+
+@media (max-width: 640px) {
+  .pis-decisions__actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
