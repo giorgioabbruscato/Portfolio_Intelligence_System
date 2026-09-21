@@ -81,9 +81,9 @@ npm run dev            # Vite; typically http://127.0.0.1:5173
 | `PIS_API_KEY` | repo root `.env` | When set, write/advise routes require header `X-API-Key` (same value). Leave empty for open local/dev. |
 | `VITE_PIS_API_KEY` | `frontend/.env` | Optional client copy of the API key for the SPA to send as `X-API-Key`. The SPA can also store a key in local UI settings (`localStorage`). **Never commit real keys.** |
 
-Template files: [`.env.example`](.env.example) (API) and [`frontend/.env.example`](frontend/.env.example) (Vite). Do not put secrets in the repo; keep real values only in local `.env` files (gitignored).
+Template files: [`.env.example`](.env.example) (API) and [`frontend/.env.example`](frontend/.env.example) (Vite). Do not put secrets in the repo; keep real values only in local `.env` files (gitignored, along with `*.pem`, `*.key`, and `credentials.json`).
 
-**Prod (same origin):** after `npm run build`, set `SERVE_FRONTEND=true` (default) so uvicorn mounts `frontend/dist` at [`/app`](http://127.0.0.1:8000/app/) (`StaticFiles` + SPA fallback). `/health` and JSON API routes are unchanged. Dev still uses Vite on port 5173 with CORS (`CORS_ORIGINS`).
+**Prod (same origin):** after `npm run build`, set `SERVE_FRONTEND=true` (default) so uvicorn mounts `frontend/dist` at [`/app`](http://127.0.0.1:8000/app/) (`StaticFiles` + SPA fallback). `/health` and JSON API routes are unchanged. With `PIS_ENV=production`, FastAPI `/docs` `/redoc` `/openapi.json` return 404 unless `PIS_EXPOSE_OPENAPI=true`. Dev still uses Vite on port 5173 with CORS (`CORS_ORIGINS`; methods/headers are a hardcoded allowlist, not `*`).
 
 ## Human-in-the-loop API flow
 
@@ -97,7 +97,7 @@ Product path (post-MVP): **portfolio entity → fetch → analytics depth → ad
 | Fetch prices | `POST` | `/market/fetch` | Upserts asset + OHLCV |
 | Metrics (latest) | `GET` | `/analytics/metrics/{portfolio_id}` | Python snapshot (read-only) |
 | Metrics (recompute) | `POST` | `/analytics/metrics/{portfolio_id}/compute` | Compute+persist snapshot (not holdings) |
-| Analytics depth | `GET` | `/analytics/metrics/{portfolio_id}/history` | Snapshot history + chart series (Sharpe, drawdown, …) |
+| Analytics depth | `GET` | `/analytics/metrics/{portfolio_id}/history` | Snapshot history + chart series (default `limit=50`; `offset` pages older) |
 | Advise | `POST` | `/advisor/advise` | Proposal text only; **no** holdings mutation |
 | Accept / reject (HITL) | `POST` | `/decisions/confirm`, `/decisions/reject` | Journal `accepted` / `rejected`; **no** holdings mutation |
 | Outcome | `PATCH` | `/journal/entries/{id}/outcome` | Record later result; **no** holdings mutation |
@@ -109,7 +109,7 @@ Product path (post-MVP): **portfolio entity → fetch → analytics depth → ad
 
 ### Broker sync (HITL preview → confirm)
 
-Read positions from a **read-only** broker reader, preview a diff against PIS holdings, then apply only after an explicit confirm. Default `BROKER_PROVIDER=fake` (empty reader); put any future live credentials in local `.env` only (`BROKER_API_KEY` / `BROKER_API_SECRET` / … — see [`.env.example`](.env.example) and [`docs/configuration.md`](docs/configuration.md)). **No order placement.**
+Read positions from a **read-only** broker reader, preview a diff against PIS holdings, then apply only after an explicit confirm. Default `BROKER_PROVIDER=fake` (empty reader). An unknown provider name fails closed with **HTTP 400** (not a silent empty account). Put any future live credentials in local `.env` only (`BROKER_API_KEY` / `BROKER_API_SECRET` / … — see [`.env.example`](.env.example) and [`docs/configuration.md`](docs/configuration.md)). **No order placement.**
 
 ```bash
 # Preview (no holdings mutation)
@@ -192,7 +192,7 @@ Keep OHLCV fresh without the API by running `scripts/fetch_prices.py` on a sched
 
 ### Metrics + alerts (notify, don’t trade)
 
-**Alert ≠ trade:** alerts notify only — **nessun auto-rebalance**. A breach creates an `alert_events` row (optional webhook/email after persist); it does **not** place orders or change holdings.
+**Alert ≠ trade:** alerts notify only — **nessun auto-rebalance**. A breach creates an `alert_events` row (optional webhook/email after persist); it does **not** place orders or change holdings. Optional webhooks require an `https` public `ALERT_WEBHOOK_URL` (private/link-local refused).
 
 After prices are fresh, run `scripts/run_alerts.py` to call `AnalyticsAgent.compute_and_persist` then `AlertEvaluator.evaluate` per portfolio. It may write `metrics_snapshot` / `alert_events` only (optional `ALERT_NOTIFIER` webhook/email after persist; default `stub` = DB only) — **never** mutates holdings and never places orders or auto-rebalances.
 

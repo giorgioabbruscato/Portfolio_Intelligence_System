@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import math
+from collections.abc import Sequence
 from datetime import UTC, datetime
 from typing import Any
 
@@ -14,6 +16,7 @@ from pis.agents.analytics.metrics import (
     BenchmarkAbsentError,
     EmptySeriesError,
     MissingFxRateError,
+    ZeroMarketValueError,
     convert_price_frame_to_base,
     convert_prices_to_base,
     compute_beta,
@@ -145,11 +148,22 @@ class AnalyticsAgent:
         *,
         start: datetime | None = None,
         end: datetime | None = None,
+        limit: int | None = None,
+        offset: int = 0,
+        newest_first: bool = False,
     ) -> list[MetricsSnapshot]:
-        """Return metrics snapshots for ``portfolio_id`` in ascending time order.
+        """Return metrics snapshots for ``portfolio_id`` in time order.
 
+        Default order is ascending (oldest first). ``newest_first=True`` returns
+        descending time (HTTP history pages the latest window, then reverses).
         Optional ``start`` / ``end`` (inclusive) filter the Timescale time range.
+        Optional ``limit`` / ``offset`` page the result (``limit=None`` = no cap,
+        used by export).
         """
+        if offset < 0:
+            raise ValueError("offset must be >= 0")
+        if limit is not None and limit < 1:
+            raise ValueError("limit must be >= 1")
         stmt = select(MetricsSnapshot).where(
             MetricsSnapshot.portfolio_id == portfolio_id
         )
@@ -157,7 +171,14 @@ class AnalyticsAgent:
             stmt = stmt.where(MetricsSnapshot.time >= start)
         if end is not None:
             stmt = stmt.where(MetricsSnapshot.time <= end)
-        stmt = stmt.order_by(MetricsSnapshot.time.asc())
+        if newest_first:
+            stmt = stmt.order_by(desc(MetricsSnapshot.time))
+        else:
+            stmt = stmt.order_by(MetricsSnapshot.time.asc())
+        if limit is not None:
+            stmt = stmt.limit(limit)
+        if offset:
+            stmt = stmt.offset(offset)
         return list(self._session.scalars(stmt).all())
 
     @staticmethod
@@ -280,11 +301,7 @@ class AnalyticsAgent:
         asset = self._session.scalar(select(Asset).where(Asset.ticker == ticker))
         if asset is None:
             return None
-        prices = self._session.scalars(
-            select(MarketPrice)
-            .where(MarketPrice.asset_id == asset.id)
-            .order_by(MarketPrice.time)
-        ).all()
+        prices = self._load_market_prices_by_asset_id([asset.id]).get(asset.id, [])
         if len(prices) < 2:
             return None
         series = pd.Series(
@@ -311,6 +328,27 @@ class AnalyticsAgent:
             )
             rates[key] = float(row.rate)
         return rates
+
+    def _load_market_prices_by_asset_id(
+        self, asset_ids: Sequence[int]
+    ) -> dict[int, list[MarketPrice]]:
+        """Load OHLCV for many assets in one ``asset_id IN (...)`` query.
+
+        Returns a map of ``asset_id`` → bars ordered by ``time``. Missing assets
+        map to an empty list. Empty ``asset_ids`` skips the query.
+        """
+        ids = list(dict.fromkeys(int(asset_id) for asset_id in asset_ids))
+        grouped: dict[int, list[MarketPrice]] = {asset_id: [] for asset_id in ids}
+        if not ids:
+            return grouped
+        prices = self._session.scalars(
+            select(MarketPrice)
+            .where(MarketPrice.asset_id.in_(ids))
+            .order_by(MarketPrice.asset_id, MarketPrice.time)
+        ).all()
+        for price in prices:
+            grouped.setdefault(price.asset_id, []).append(price)
+        return grouped
 
     def _load_inputs(
         self, portfolio_id: str
@@ -350,14 +388,13 @@ class AnalyticsAgent:
             row.ticker: normalize_currency(row.currency) for row in rows
         }
 
+        prices_by_asset = self._load_market_prices_by_asset_id(
+            [row.id for row in rows]
+        )
         marks: dict[str, float] = {}
         series_by_ticker: dict[str, pd.Series] = {}
         for row in rows:
-            prices = self._session.scalars(
-                select(MarketPrice)
-                .where(MarketPrice.asset_id == row.id)
-                .order_by(MarketPrice.time)
-            ).all()
+            prices = prices_by_asset.get(row.id, [])
             if not prices:
                 raise ValueError(f"no market prices for ticker {row.ticker}")
             series = pd.Series(
@@ -390,7 +427,12 @@ class AnalyticsAgent:
             )
 
         weights = holdings_frame.set_index("ticker")["quantity"] * price_marks
-        weights = weights / float(weights.sum())
+        total_mv = float(weights.sum())
+        if not math.isfinite(total_mv) or total_mv <= 0:
+            raise ZeroMarketValueError(
+                "invested market value is zero; cannot compute portfolio weights"
+            )
+        weights = weights / total_mv
         portfolio_prices = (aligned * weights.reindex(aligned.columns)).sum(axis=1)
         portfolio_prices.name = "portfolio"
         return (

@@ -3,6 +3,9 @@
 ``GET /health`` is never limited. When ``rate_limit_requests`` is 0 (default),
 the middleware is a no-op / not mounted. Exceeding the sliding window returns
 HTTP 429 with ``Retry-After``.
+
+Bucket ids hash ``X-API-Key`` with SHA-256 (never plaintext); missing header
+falls back to client IP.
 """
 
 from __future__ import annotations
@@ -16,6 +19,8 @@ from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
 from starlette.types import ASGIApp
+
+from pis.models.user import hash_api_key
 
 # Methods that cover write/advise/confirm/import (Auth=yes routes in docs/api.md).
 _RATE_LIMITED_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
@@ -60,10 +65,13 @@ class SlidingWindowCounter:
 
 
 def client_rate_limit_key(request: Request) -> str:
-    """Bucket key: API key header when present, else client host."""
+    """Bucket key: SHA-256 digest of the API key header, else client host.
+
+    Plaintext ``X-API-Key`` values are never stored as in-memory counter keys.
+    """
     api_key = (request.headers.get("x-api-key") or "").strip()
     if api_key:
-        return f"key:{api_key}"
+        return f"key:{hash_api_key(api_key)}"
     client = request.client
     host = client.host if client is not None else "unknown"
     return f"ip:{host}"

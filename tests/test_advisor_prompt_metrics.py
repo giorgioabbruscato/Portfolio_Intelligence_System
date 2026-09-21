@@ -50,5 +50,6 @@ def test_prompt_contains_injected_analytics_metrics_not_llm_recomputed() -> None
     assert "-0.081" in prompt
     assert '"VWCE"' in prompt or "VWCE" in prompt
     assert "Do not recalculate metrics" in prompt
+    assert "markdown fences" in prompt
     # Proposal cites the injected Analytics value, not a different invented number.
     assert proposal.metric_references[0].value == 1.37

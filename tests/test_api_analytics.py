@@ -89,7 +89,20 @@ def test_get_metrics_history_returns_snapshots_and_series() -> None:
         extended_json={"correlation_matrix": None},
     )
     mock_agent = MagicMock()
-    mock_agent.list_snapshots.return_value = [snap_a, snap_b]
+
+    def _list_snapshots(_portfolio_id: str, **kwargs):
+        rows = [snap_a, snap_b]
+        if kwargs.get("newest_first"):
+            rows = list(reversed(rows))
+        offset = kwargs.get("offset") or 0
+        limit = kwargs.get("limit")
+        if offset:
+            rows = rows[offset:]
+        if limit is not None:
+            rows = rows[:limit]
+        return rows
+
+    mock_agent.list_snapshots.side_effect = _list_snapshots
 
     session = _portfolio_session()
 
@@ -130,6 +143,9 @@ def test_get_metrics_history_returns_snapshots_and_series() -> None:
     assert call_kw.args[0] == "default"
     assert call_kw.kwargs["start"] is not None
     assert call_kw.kwargs["end"] is not None
+    assert call_kw.kwargs["limit"] == 50
+    assert call_kw.kwargs["offset"] == 0
+    assert call_kw.kwargs["newest_first"] is True
     # Prove path is agent/DB-backed: LLM advise path never invoked.
     mock_agent.advise.assert_not_called()
     mock_agent.list_snapshots.assert_called_once()

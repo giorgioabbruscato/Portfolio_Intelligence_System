@@ -84,3 +84,13 @@ def test_list_entries_rejects_both_portfolio_filters() -> None:
         assert "portfolio_id or portfolio_ids" in str(exc)
     else:
         raise AssertionError("expected ValueError")
+
+
+def test_list_entries_without_limit_has_no_sql_limit() -> None:
+    session = MagicMock()
+    session.scalars.return_value.all.return_value = []
+    agent = JournalAgent(session, embedding_provider=FakeEmbeddingProvider(dimensions=8))
+    agent.list_entries(portfolio_id="alpha")
+    sql = _compile(session.scalars.call_args[0][0]).upper()
+    assert "LIMIT" not in sql
+    assert "OFFSET" not in sql

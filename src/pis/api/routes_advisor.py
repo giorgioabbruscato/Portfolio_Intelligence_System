@@ -4,12 +4,16 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from pis.agents.advisor.agent import AdvisorAgent
+from pis.agents.advisor.agent import (
+    AdvisorAgent,
+    AdvisorJsonParseError,
+    AdvisorProposalValidationError,
+)
 from pis.agents.advisor.llm import get_llm
 from pis.agents.advisor.schema import AdvisorProposal
 from pis.agents.journal.agent import JournalAgent
@@ -53,7 +57,20 @@ def advise(
 ) -> AdviseResponse:
     require_portfolio(session, body.portfolio_id, owner=user)
     before_count = session.scalar(select(func.count()).select_from(Holding)) or 0
-    proposal = agent.advise(body.portfolio_id, body.query_text, persist=True)
+    try:
+        proposal = agent.advise(body.portfolio_id, body.query_text, persist=True)
+    except AdvisorProposalValidationError as exc:
+        # Valid JSON that fails AdvisorProposal schema → 422, not 500.
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=str(exc),
+        ) from exc
+    except AdvisorJsonParseError as exc:
+        # Unparseable LLM text (after fence strip) → 502, not 500.
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail=str(exc),
+        ) from exc
     after_count = session.scalar(select(func.count()).select_from(Holding)) or 0
     # HITL: advise must not create/delete holdings rows.
     if after_count != before_count:

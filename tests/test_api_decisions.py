@@ -87,6 +87,9 @@ def test_get_decisions_ordered_list_and_status_filter() -> None:
         status: DecisionStatus | None = None,
         start: date | None = None,
         end: date | None = None,
+        limit: int | None = None,
+        offset: int = 0,
+        **_kwargs,
     ):
         rows = [accepted_newest, rejected, accepted_older]
         if portfolio_id is not None:
@@ -97,7 +100,12 @@ def test_get_decisions_ordered_list_and_status_filter() -> None:
             rows = [r for r in rows if r.date >= start]
         if end is not None:
             rows = [r for r in rows if r.date <= end]
-        return sorted(rows, key=lambda r: (r.date, r.id), reverse=True)
+        rows = sorted(rows, key=lambda r: (r.date, r.id), reverse=True)
+        if offset:
+            rows = rows[offset:]
+        if limit is not None:
+            rows = rows[:limit]
+        return rows
 
     mock_journal.list_entries.side_effect = _list_entries
 
@@ -145,6 +153,8 @@ def test_get_decisions_ordered_list_and_status_filter() -> None:
         status=DecisionStatus.ACCEPTED,
         start=None,
         end=None,
+        limit=50,
+        offset=0,
     )
 
     assert portfolio_resp.status_code == 200

@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
@@ -16,6 +16,7 @@ from pis.agents.market.broker_reader import (
     FakeBrokerPositionReader,
 )
 from pis.api.deps import get_current_user, get_db_session, require_api_key, require_portfolio
+from pis.config import Settings, get_settings
 from pis.models.enums import AssetType
 from pis.models.portfolio import DEFAULT_PORTFOLIO_ID
 from pis.models.user import User
@@ -83,22 +84,41 @@ class BrokerSyncConfirmOut(BaseModel):
     items: list[BrokerSyncApplyItemOut]
 
 
-def get_broker_position_reader() -> BrokerPositionReader:
-    """Default reader from ``Settings`` (``BROKER_*``); fake until a live adapter ships.
+# Shipped adapters only. Unknown ``BROKER_PROVIDER`` must not fall through to
+# an empty fake (that looked like “no positions”). Live names go here when added.
+SUPPORTED_BROKER_PROVIDERS = frozenset({"fake"})
 
-    Credentials for future live readers come only from env / ``Settings``
-    (``broker_api_key``, ``broker_api_secret``, ``broker_base_url``,
-    ``broker_account_id``) — never hardcoded. Override in tests with
-    ``FakeBrokerPositionReader`` (or another reader). Read-only: no orders.
+
+def _broker_settings(request: Request) -> Settings:
+    """Prefer lifespan-injected settings; fall back to env."""
+    settings = getattr(request.app.state, "settings", None)
+    if isinstance(settings, Settings):
+        return settings
+    return get_settings()
+
+
+def get_broker_position_reader(request: Request) -> BrokerPositionReader:
+    """Default reader from ``Settings`` (``BROKER_*``).
+
+    Only ``fake`` is shipped (empty in-memory reader). An unknown
+    ``broker_provider`` raises HTTP 400 with an explicit message — never a
+    silent empty fake. Credentials for future live readers come only from
+    env / ``Settings`` (``broker_api_key``, ``broker_api_secret``,
+    ``broker_base_url``, ``broker_account_id``) — never hardcoded. Override
+    in tests with ``FakeBrokerPositionReader`` (or another reader).
+    Read-only: no orders.
     """
-    from pis.config import get_settings
-
-    settings = get_settings()
-    provider = (settings.broker_provider or "fake").lower().strip()
-    if provider != "fake":
-        # Live adapters not shipped yet; keep empty fake (HITL preview still works).
-        # When an adapter is added, construct it from broker_* Settings fields only.
-        pass
+    settings = _broker_settings(request)
+    provider = (settings.broker_provider or "fake").lower().strip() or "fake"
+    if provider not in SUPPORTED_BROKER_PROVIDERS:
+        supported = ", ".join(sorted(SUPPORTED_BROKER_PROVIDERS))
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=(
+                f"unsupported broker_provider: {provider!r} "
+                f"(supported: {supported})"
+            ),
+        )
     return FakeBrokerPositionReader(positions=[])
 
 

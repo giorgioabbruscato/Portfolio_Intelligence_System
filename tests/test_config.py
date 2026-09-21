@@ -2,7 +2,7 @@
 
 import pytest
 
-from pis.config import Settings
+from pis.config import Settings, openapi_docs_enabled
 
 
 def test_settings_reads_database_url_from_env(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -88,6 +88,33 @@ def test_settings_pis_env_and_allow_open_api_from_env(
     assert settings.pis_allow_open_api is True
 
 
+def test_settings_pis_expose_openapi_default_none_auto(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """§32.2: unset knob → auto (dev on, production off)."""
+    monkeypatch.setenv("DATABASE_URL", "postgresql+psycopg2://u:p@localhost/db")
+    monkeypatch.delenv("PIS_EXPOSE_OPENAPI", raising=False)
+    monkeypatch.delenv("PIS_ENV", raising=False)
+
+    settings = Settings(_env_file=None)
+
+    assert settings.pis_expose_openapi is None
+    assert openapi_docs_enabled(settings) is True
+
+
+def test_settings_pis_expose_openapi_from_env(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("DATABASE_URL", "postgresql+psycopg2://u:p@localhost/db")
+    monkeypatch.setenv("PIS_ENV", "production")
+    monkeypatch.setenv("PIS_EXPOSE_OPENAPI", "true")
+
+    settings = Settings(_env_file=None)
+
+    assert settings.pis_expose_openapi is True
+    assert openapi_docs_enabled(settings) is True
+
+
 def test_settings_pis_multi_user_default_false(monkeypatch: pytest.MonkeyPatch) -> None:
     """§28 retrocompat: single-tenant is the safe default."""
     monkeypatch.setenv("DATABASE_URL", "postgresql+psycopg2://u:p@localhost/db")
@@ -144,6 +171,29 @@ def test_settings_reads_broker_credentials_from_env(
     assert settings.broker_api_secret == "broker-secret-placeholder"
     assert settings.broker_base_url == "https://broker.example.test"
     assert settings.broker_account_id == "acct-1"
+
+
+def test_settings_alert_smtp_allow_insecure_default_false(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """§32.2: STARTTLS fail-closed unless explicit insecure flag."""
+    monkeypatch.setenv("DATABASE_URL", "postgresql+psycopg2://u:p@localhost/db")
+    monkeypatch.delenv("ALERT_SMTP_ALLOW_INSECURE", raising=False)
+
+    settings = Settings(_env_file=None)
+
+    assert settings.alert_smtp_allow_insecure is False
+
+
+def test_settings_alert_smtp_allow_insecure_from_env(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("DATABASE_URL", "postgresql+psycopg2://u:p@localhost/db")
+    monkeypatch.setenv("ALERT_SMTP_ALLOW_INSECURE", "true")
+
+    settings = Settings(_env_file=None)
+
+    assert settings.alert_smtp_allow_insecure is True
 
 
 def test_settings_rate_limit_defaults_disabled(

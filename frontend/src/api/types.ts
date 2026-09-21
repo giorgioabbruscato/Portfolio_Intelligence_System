@@ -87,6 +87,8 @@ export interface MetricsHistoryOut {
   portfolio_id: string
   snapshots: MetricsOut[]
   series: Record<string, MetricsSeriesPoint[]>
+  limit: number
+  offset: number
 }
 
 /** `MetricReference` — `src/pis/agents/advisor/schema.py` */
@@ -166,6 +168,8 @@ export interface DecisionActionResponse {
 /** `DecisionsListResponse` */
 export interface DecisionsListResponse {
   results: JournalEntryOut[]
+  limit: number
+  offset: number
 }
 
 export interface DecisionsListParams {
@@ -173,6 +177,8 @@ export interface DecisionsListParams {
   status?: DecisionStatus
   start?: string
   end?: string
+  limit?: number
+  offset?: number
 }
 
 /** `HoldingImportRowOut` — `src/pis/api/schemas.py` */

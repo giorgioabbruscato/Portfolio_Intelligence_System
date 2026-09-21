@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from datetime import datetime
 from typing import Annotated, Any, Literal
 
@@ -30,8 +31,27 @@ router = APIRouter(prefix="/export", tags=["export"])
 
 ExportFormat = Literal["json", "csv"]
 
+# ASCII token for Content-Disposition filenames: no quotes, CR/LF, paths, or unicode.
+_UNSAFE_FILENAME_CHARS = re.compile(r"[^A-Za-z0-9_-]+")
+_SAFE_CSV_FILENAME = re.compile(r"^[A-Za-z0-9_-]+\.csv$")
+
+
+def sanitize_export_filename_token(portfolio_id: str) -> str:
+    """Reduce ``portfolio_id`` to a charset-safe token for download filenames."""
+    token = _UNSAFE_FILENAME_CHARS.sub("_", portfolio_id)
+    token = re.sub(r"_+", "_", token).strip("_-")
+    return token or "portfolio"
+
+
+def export_csv_filename(kind: str, portfolio_id: str) -> str:
+    """Build ``{kind}_{safe_id}.csv`` for a Content-Disposition ``filename``."""
+    prefix = _UNSAFE_FILENAME_CHARS.sub("_", kind).strip("_-") or "export"
+    return f"{prefix}_{sanitize_export_filename_token(portfolio_id)}.csv"
+
 
 def _csv_response(body: str, filename: str) -> Response:
+    if not _SAFE_CSV_FILENAME.fullmatch(filename):
+        filename = "export.csv"
     return PlainTextResponse(
         content=body,
         media_type="text/csv; charset=utf-8",
@@ -76,7 +96,7 @@ def export_holdings(
     if format == "csv":
         return _csv_response(
             holdings_to_csv(rows),
-            filename=f"holdings_{portfolio_id}.csv",
+            filename=export_csv_filename("holdings", portfolio_id),
         )
     return JSONResponse(
         content={
@@ -128,7 +148,7 @@ def export_metrics_history(
     if format == "csv":
         return _csv_response(
             metrics_to_csv(raw),
-            filename=f"metrics_history_{portfolio_id}.csv",
+            filename=export_csv_filename("metrics_history", portfolio_id),
         )
     return JSONResponse(
         content={
@@ -172,7 +192,7 @@ def export_journal(
     if format == "csv":
         return _csv_response(
             journal_to_csv(raw),
-            filename=f"journal_{portfolio_id}.csv",
+            filename=export_csv_filename("journal", portfolio_id),
         )
     return JSONResponse(
         content={

@@ -106,6 +106,8 @@ def test_decisions_list_multi_user_scopes_to_owned_portfolios() -> None:
     assert call.kwargs["status"] is None
     assert call.kwargs["start"] is None
     assert call.kwargs["end"] is None
+    assert call.kwargs["limit"] == 50
+    assert call.kwargs["offset"] == 0
     scoped = set(call.kwargs["portfolio_ids"])
     assert "alice-book" in scoped
     assert DEFAULT_PORTFOLIO_ID in scoped
@@ -163,6 +165,8 @@ def test_decisions_list_multi_user_portfolio_id_other_owner_404() -> None:
         status=DecisionStatus.ACCEPTED,
         start=None,
         end=None,
+        limit=50,
+        offset=0,
     )
     assert allowed.status_code == 200
     assert allowed.json()["results"][0]["portfolio_id"] == "alice-book"
@@ -192,6 +196,8 @@ def test_decisions_list_single_tenant_unscoped_still_lists_all() -> None:
         status=None,
         start=None,
         end=None,
+        limit=50,
+        offset=0,
     )
     engine.dispose()
 

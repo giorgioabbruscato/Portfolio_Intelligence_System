@@ -78,6 +78,9 @@ def test_get_llm_openai_with_key_returns_chat_openai(
         llm = get_llm()
 
     fake_chat.assert_called_once()
+    kwargs = fake_chat.call_args.kwargs
+    assert kwargs["model"] == "gpt-4o-mini"
+    assert kwargs["model_kwargs"]["response_format"] == {"type": "json_object"}
     assert llm is fake_instance
 
 

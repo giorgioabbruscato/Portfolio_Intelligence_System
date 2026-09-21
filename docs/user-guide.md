@@ -83,19 +83,21 @@ Catalogue write path for the selected portfolio — the only SPA page that edits
 
 CSV columns: `ticker`, `quantity`, `avg_cost` (optional `portfolio_id`). See the [docs hub CSV format](README.md#holdings-csv-format-26).
 
+Read-only **data export** (`GET /export/holdings`, `/export/metrics/history`, `/export/journal`) can return JSON or CSV. CSV downloads use a sanitized file name derived from the portfolio id (letters, digits, hyphen, and underscore only) in the `Content-Disposition` header — the file contents still include the real `portfolio_id`. Export never changes holdings.
+
 ### Metrics (`/metrics`)
 
 Read-only view of the latest Analytics snapshot and history for the portfolio:
 
 - Sharpe, drawdown, exposures (by asset / sector / type), optional depth fields (HHI, beta, …)
 - Cash / base currency / benchmark echoed from the API
-- History charts from stored snapshots — the SPA **never** recomputes risk numbers in TypeScript
+- History charts from stored snapshots — the SPA **never** recomputes risk numbers in TypeScript. `GET /analytics/metrics/{id}/history` returns the **newest 50** snapshots by default (`limit`; `offset` pages older points; max 200).
 
-Refresh metrics after holdings or price fetch via `POST /analytics/metrics/{id}/compute` (operators; requires `X-API-Key` when the API key gate is on). If compute cannot finish because FX rates are missing or price/return series are empty, the API returns **HTTP 422** (not a server crash) — fix data (fetch prices / FX / holdings) and retry. The SPA Metrics page is **read-only** display of the latest snapshot.
+Refresh metrics after holdings or price fetch via `POST /analytics/metrics/{id}/compute` (operators; requires `X-API-Key` when the API key gate is on). If compute cannot finish because FX rates are missing, price/return series are empty, or invested **market value is zero** (all quantities or last prices at zero — weights cannot be formed), the API returns **HTTP 422** (not a server crash) — fix data (fetch prices / FX / holdings with a positive mark) and retry. The SPA Metrics page is **read-only** display of the latest snapshot.
 
 ### Journal (`/journal`)
 
-Vector **search** over past decision text (`GET /journal/search`). Enter a query to recall similar reasoning. Memory only — no holdings mutation and no trade execution. When `PIS_API_KEY` is set, search requires `X-API-Key` (same as other gated routes). With **multi-user** on, results stay limited to your portfolios (plus unowned/legacy books); optional `portfolio_id` must be a book you can see.
+Vector **search** over past decision text (`GET /journal/search`). Enter a query to recall similar reasoning. Memory only — no holdings mutation and no trade execution. When `PIS_API_KEY` is set, search requires `X-API-Key` (same as other gated routes). With **multi-user** on, results stay limited to your portfolios (plus unowned/legacy books); optional `portfolio_id` must be a book you can see. **Advise** uses the same vector search but always scoped to the selected portfolio (other books’ decisions are not sent to the Advisor).
 
 Creating an entry (`POST /journal/entries`) or recording an **outcome** (`PATCH /journal/entries/{id}/outcome`) never changes holdings. With **multi-user** on, create is ownership-scoped when you pass `portfolio_id`, and outcome patch is scoped to the entry’s portfolio — another user’s book returns **404** (not found).
 
@@ -103,10 +105,10 @@ Creating an entry (`POST /journal/entries`) or recording an **outcome** (`PATCH 
 
 HITL decision lifecycle for the selected portfolio:
 
-1. Run **Advise** in the nav → proposal appears here (and on Overview).
-2. **Accept** (`POST /decisions/confirm`) or **Reject** (`POST /decisions/reject`) — journal memory only; **quantities unchanged**.
+1. Run **Advise** in the nav → proposal appears here (and on Overview). The Advisor prompt includes similar past decisions from **this portfolio only** (not other books).
+2. **Accept** (`POST /decisions/confirm`) or **Reject** (`POST /decisions/reject`) — journal memory only; **quantities unchanged**. The API checks holdings for **this portfolio** (the request `portfolio_id`, or the default book if omitted) and does not scan every book’s positions.
 3. Optionally record an **outcome** later (`PATCH /journal/entries/{id}/outcome`).
-4. Browse the filterable **timeline** (`GET /decisions`) by status / date. With **multi-user** on, the list stays limited to your portfolios (plus unowned/legacy books); optional `portfolio_id` must be a book you can see.
+4. Browse the filterable **timeline** (`GET /decisions`) by status / date. The API returns at most **50** rows by default (`limit`); older pages use `offset` (max `limit` 200). With **multi-user** on, the list stays limited to your portfolios (plus unowned/legacy books); optional `portfolio_id` must be a book you can see.
 
 There is no execute-trade or order button on this page.
 
@@ -115,9 +117,9 @@ There is no execute-trade or order button on this page.
 Notify-only surface for the selected portfolio:
 
 - **Rules** — thresholds from `GET /alerts/rules` (display)
-- **Events** — breach records from `GET /alerts/events`
+- **Events** — breach records from `GET /alerts/events` (default **50** newest; `offset` pages older events)
 
-A breach may notify (in-app event, optional webhook/email configured by operators). Alerts **never** auto-rebalance, place orders, or change holdings. There is **no trade CTA** on this page.
+A breach may notify (in-app event, optional webhook/email configured by operators). Operator email uses STARTTLS and **fails closed** if encryption cannot be established (no cleartext send unless they set `ALERT_SMTP_ALLOW_INSECURE` — not for production). Operator webhooks must be **https** to a public host (`http` and private/link-local URLs are refused). Alerts **never** auto-rebalance, place orders, or change holdings. There is **no trade CTA** on this page.
 
 ---
 
@@ -201,6 +203,8 @@ Auth does **not** place trades. A valid key only unlocks the same HITL write/adv
 
 **`GET /health` is always public** — no `X-API-Key`, even when `PIS_API_KEY` is set. Use it for readiness probes (DB up / degraded). SPA static files under `/app` are also public. Health is never rate-limited.
 
+Swagger / ReDoc (`/docs`, `/redoc`) and `/openapi.json` are **operator tooling** for local development. On a production profile they return **404** (unless the operator sets `PIS_EXPOSE_OPENAPI=true`, which is not for shared hosts). End users work in the SPA under `/app`, not the OpenAPI UI.
+
 ### Frontend: how to set the key
 
 The SPA sends `X-API-Key` automatically when a key is configured. Two ways (either is enough; local UI overrides empty env):
@@ -209,13 +213,17 @@ The SPA sends `X-API-Key` automatically when a key is configured. Two ways (eith
    ```bash
    VITE_PIS_API_KEY=
    ```
-   Use the **same value** the operator put in root `.env` as `PIS_API_KEY`. Leave empty when the API gate is off. Restart Vite after changing env. **Never commit a real key** — the example file keeps an empty placeholder.
+   Use the **same value** the operator put in root `.env` as `PIS_API_KEY`. Leave empty when the API gate is off. Restart Vite after changing env. **Never commit a real key** — `frontend/.env` is gitignored (as are `*.pem`, `*.key`, and `credentials.json`); the example file keeps an empty placeholder.
 
 2. **Local UI setting (this browser only)** — on **Overview** (`/`), use **API key (local)** (`ApiKeySettings`): paste the key → **Save key**. Stored in browser `localStorage` only; **Clear** removes it. Prefer this when you do not want a key in `frontend/.env`.
 
 Resolution order for the client: explicit option → local UI setting → `VITE_PIS_API_KEY`. If both are empty, no auth header is sent (correct for open local mode).
 
 If Advise or a write fails with **401**, set the FE key to match the operator’s `PIS_API_KEY` (or your per-user key), then retry. Still **proposals only — no automatic trades**.
+
+If Advise fails with **422** or **502**, the Advisor model returned text that was not valid proposal JSON (or did not match the schema). Retry; holdings stay unchanged and no decision is recorded. This is not a trade and not a server crash (**500**).
+
+Metric citations on a proposal (`metric_references`) come from Analytics, not from the Advisor model. If the model invents a number or cites a value that does not match the latest metrics, that citation is **omitted** from the proposal you see (and from the journal snapshot). The textual recommendation can still mention figures in prose — treat only the listed metric references as Analytics facts.
 
 ---
 
@@ -242,7 +250,7 @@ This guide is for **end users**. Operators who run or configure the system shoul
 
 ## Rate limits (429)
 
-Operators can enable a **write/advise rate limit** (`RATE_LIMIT_REQUESTS` / `RATE_LIMIT_WINDOW_SECONDS` — see [`configuration.md`](configuration.md)). When on, rapid `POST` / `PUT` / `PATCH` / `DELETE` calls (advise, confirm, holdings writes, broker sync, …) may return **HTTP 429**. Wait for `Retry-After` (or the window) and retry. **`/health` is never rate-limited** and stays available for probes. Reads (GET) are not limited by this gate. Details: [`api.md`](api.md).
+Operators can enable a **write/advise rate limit** (`RATE_LIMIT_REQUESTS` / `RATE_LIMIT_WINDOW_SECONDS` — see [`configuration.md`](configuration.md)). When on, rapid `POST` / `PUT` / `PATCH` / `DELETE` calls (advise, confirm, holdings writes, broker sync, …) may return **HTTP 429**. Wait for `Retry-After` (or the window) and retry. **`/health` is never rate-limited** and stays available for probes. Reads (GET) are not limited by this gate. The limiter stores a SHA-256 digest of your `X-API-Key` as the bucket id — not the plaintext key. Details: [`api.md`](api.md).
 
 ---
 
@@ -274,7 +282,7 @@ A cold **volume** archive of `pis_pgdata` is optional and documented in the same
 
 ## Deploy & beyond-laptop (operators)
 
-Exposing the API beyond a trusted laptop is an **operator** task, not an SPA end-user flow. Follow the checklist in [`deploy.md`](deploy.md): healthy **DB**, **`alembic upgrade head`** (migrations), strong **`PIS_API_KEY`**, deliberate **LLM / embeddings** providers (`fake`/`stub` vs `openai`), rate limits, reverse proxy / TLS, and the standing **no automatic trade** boundary. Secrets stay in local `.env` (placeholders only in the repo). End users still only advise → accept/reject — never place orders through PIS.
+Exposing the API beyond a trusted laptop is an **operator** task, not an SPA end-user flow. Follow the checklist in [`deploy.md`](deploy.md): healthy **DB**, **`alembic upgrade head`** (migrations), strong **`PIS_API_KEY`**, deliberate **LLM / embeddings** providers (`fake`/`stub` vs `openai`), rate limits, reverse proxy / TLS, OpenAPI UI hidden in production (`/docs` 404 unless `PIS_EXPOSE_OPENAPI=true`), and the standing **no automatic trade** boundary. Secrets stay in local `.env` (placeholders only in the repo). End users still only advise → accept/reject — never place orders through PIS.
 
 ---
 
@@ -302,6 +310,6 @@ See also the [HITL disclaimer](#hitl-disclaimer-proposals-only) above. Advise �
 3. Call **`POST /brokers/sync/confirm`** with the same scope to **apply** the plan: create/update holdings from broker quantities, and delete holdings missing at the broker. Confirm is the only sync path that writes holdings.
 4. The product does **not** place broker orders or auto-trade from this path — there is no order-placement or trade-execution endpoint.
 
-**Credentials:** broker API keys / secrets / base URL (if a live reader is configured later) come **only** from local `.env` / `Settings` (`BROKER_PROVIDER`, `BROKER_API_KEY`, `BROKER_API_SECRET`, `BROKER_BASE_URL`, `BROKER_ACCOUNT_ID`). Default `BROKER_PROVIDER=fake` needs no credentials. Never put real broker secrets in the repo — see [configuration.md](configuration.md) and [`.env.example`](../.env.example).
+**Credentials:** broker API keys / secrets / base URL (if a live reader is configured later) come **only** from local `.env` / `Settings` (`BROKER_PROVIDER`, `BROKER_API_KEY`, `BROKER_API_SECRET`, `BROKER_BASE_URL`, `BROKER_ACCOUNT_ID`). Default `BROKER_PROVIDER=fake` needs no credentials. An unknown `BROKER_PROVIDER` (anything other than `fake` today) makes preview/confirm return **HTTP 400** with an explicit “unsupported broker_provider” message — it does **not** silently look like an empty account. Never put real broker secrets in the repo — see [configuration.md](configuration.md) and [`.env.example`](../.env.example).
 
 **Adapter isolation (no trading methods):** the broker reader used for sync is **read-only** — it can list positions for preview/confirm, but adapters never expose a path to send orders to the broker. Confirm only updates holdings inside PIS.

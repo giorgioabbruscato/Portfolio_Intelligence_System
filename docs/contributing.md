@@ -44,7 +44,7 @@ VERIFY_INTEGRATION=1 bash scripts/verify_gate.sh
 | `bash scripts/verify_gate.sh` | Unit gate used before marking TODO items done |
 | `VERIFY_INTEGRATION=1 bash scripts/verify_gate.sh` | Unit + integration gate |
 
-Env template: [`.env.example`](../.env.example). Never commit `.env` or real secrets ([`docs/configuration.md`](configuration.md)).
+Env template: [`.env.example`](../.env.example). Never commit `.env`, `frontend/.env`, `*.pem`, `*.key`, `credentials.json`, or other real secrets ([`docs/configuration.md`](configuration.md#secret-hygiene-checklist)).
 
 ## Product Definition of Done (tests + CI)
 

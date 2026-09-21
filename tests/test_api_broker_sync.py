@@ -58,10 +58,10 @@ def _seed_session(factory: sessionmaker):
     session.close()
 
 
-def _client_with_reader(
-    reader: FakeBrokerPositionReader,
+def _make_app(
     *,
     settings: Settings | None = None,
+    reader: FakeBrokerPositionReader | None = None,
 ):
     engine = create_engine(
         "sqlite://",
@@ -73,8 +73,17 @@ def _client_with_reader(
     factory = sessionmaker(bind=engine, autoflush=False, autocommit=False)
     _seed_session(factory)
     app = create_app(settings=settings or get_settings(), engine=engine)
-    app.dependency_overrides[get_broker_position_reader] = lambda: reader
+    if reader is not None:
+        app.dependency_overrides[get_broker_position_reader] = lambda: reader
     return engine, app
+
+
+def _client_with_reader(
+    reader: FakeBrokerPositionReader,
+    *,
+    settings: Settings | None = None,
+):
+    return _make_app(settings=settings, reader=reader)
 
 
 def _mismatch_reader() -> FakeBrokerPositionReader:
@@ -219,15 +228,82 @@ def test_broker_sync_requires_api_key_when_configured() -> None:
         engine.dispose()
 
 
+def test_unsupported_broker_provider_returns_400_not_empty_fake() -> None:
+    """Verifica §32.3: provider sconosciuto → 4xx + messaggio; holdings invariati."""
+    settings = Settings(
+        _env_file=None,
+        database_url="postgresql+psycopg2://u:p@localhost/db",
+        broker_provider="not-a-real-broker",
+    )
+    engine, app = _make_app(settings=settings)
+    try:
+        with TestClient(app) as client:
+            preview = client.post(
+                "/brokers/sync/preview",
+                json={"portfolio_id": "default"},
+            )
+            assert preview.status_code == 400
+            preview_detail = preview.json()["detail"]
+            assert "unsupported" in preview_detail.lower()
+            assert "not-a-real-broker" in preview_detail
+            assert "fake" in preview_detail.lower()
+
+            confirm = client.post(
+                "/brokers/sync/confirm",
+                json={"portfolio_id": "default"},
+            )
+            assert confirm.status_code == 400
+            confirm_detail = confirm.json()["detail"]
+            assert "unsupported" in confirm_detail.lower()
+            assert "not-a-real-broker" in confirm_detail
+
+        with engine.connect() as conn:
+            assert conn.execute(select(func.count()).select_from(Holding)).scalar() == 3
+    finally:
+        engine.dispose()
+
+
+def test_fake_broker_provider_is_empty_reader_not_error() -> None:
+    settings = Settings(
+        _env_file=None,
+        database_url="postgresql+psycopg2://u:p@localhost/db",
+        broker_provider="fake",
+    )
+    engine, app = _make_app(settings=settings)
+    try:
+        with TestClient(app) as client:
+            response = client.post(
+                "/brokers/sync/preview",
+                json={"portfolio_id": "default"},
+            )
+        assert response.status_code == 200
+        body = response.json()
+        assert body["would_create_count"] == 0
+        assert body["would_delete_count"] == 3
+        with engine.connect() as conn:
+            assert conn.execute(select(func.count()).select_from(Holding)).scalar() == 3
+    finally:
+        engine.dispose()
+
+
 def test_api_and_user_guide_document_broker_sync_endpoints() -> None:
     api = (ROOT / "docs" / "api.md").read_text(encoding="utf-8")
     guide = (ROOT / "docs" / "user-guide.md").read_text(encoding="utf-8")
+    agents = (ROOT / "docs" / "agents.md").read_text(encoding="utf-8")
     assert "/brokers/sync/preview" in api
     assert "/brokers/sync/confirm" in api
     assert "place_order" not in api.lower()
     assert "execute_trade" not in api.lower()
+    assert "400" in api
+    assert "unsupported" in api.lower()
+    assert "broker_provider" in api.lower() or "BROKER_PROVIDER" in api
     assert "preview" in guide.lower()
     assert "confirm" in guide.lower()
     assert "broker" in guide.lower()
     assert "/brokers/sync/preview" in guide or "POST /brokers/sync" in guide
     assert "place_order" not in guide.lower()
+    assert "400" in guide
+    assert "unsupported" in guide.lower()
+    assert "get_broker_position_reader" in agents
+    assert "400" in agents
+    assert "unsupported" in agents.lower()

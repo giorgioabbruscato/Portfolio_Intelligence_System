@@ -41,6 +41,12 @@ def get_llm(
             return static_json_llm(payload)
         from langchain_openai import ChatOpenAI
 
-        return ChatOpenAI(model=settings.llm_model, api_key=api_key)
+        # JSON mode: constrain the chat model to a JSON object so parse is
+        # fail-closed on schema, not on markdown/prose (fence stripping remains).
+        return ChatOpenAI(
+            model=settings.llm_model,
+            api_key=api_key,
+            model_kwargs={"response_format": {"type": "json_object"}},
+        )
 
     raise ValueError(f"unsupported llm provider: {name!r}")

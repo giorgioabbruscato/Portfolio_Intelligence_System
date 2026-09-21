@@ -67,14 +67,22 @@ class JournalAgent:
         status: DecisionStatus | None = None,
         start: date | None = None,
         end: date | None = None,
+        limit: int | None = None,
+        offset: int = 0,
     ) -> list[JournalEntry]:
         """Return journal entries newest-first (``date`` desc, then ``id`` desc).
 
         Optional filters: ``portfolio_id`` / ``portfolio_ids`` (+ ``include_unscoped``),
-        ``status``, inclusive ``start``/``end`` on ``date``. Does not mutate holdings.
+        ``status``, inclusive ``start``/``end`` on ``date``. Optional ``limit`` /
+        ``offset`` page the result (``limit=None`` = no cap, used by export).
+        Does not mutate holdings.
         """
         if portfolio_id is not None and portfolio_ids is not None:
             raise ValueError("pass portfolio_id or portfolio_ids, not both")
+        if offset < 0:
+            raise ValueError("offset must be >= 0")
+        if limit is not None and limit < 1:
+            raise ValueError("limit must be >= 1")
         stmt = select(JournalEntry)
         if portfolio_id is not None:
             stmt = stmt.where(JournalEntry.portfolio_id == portfolio_id)
@@ -102,6 +110,10 @@ class JournalAgent:
         if end is not None:
             stmt = stmt.where(JournalEntry.date <= end)
         stmt = stmt.order_by(JournalEntry.date.desc(), JournalEntry.id.desc())
+        if limit is not None:
+            stmt = stmt.limit(limit)
+        if offset:
+            stmt = stmt.offset(offset)
         return list(self._session.scalars(stmt).all())
 
     def search_similar(

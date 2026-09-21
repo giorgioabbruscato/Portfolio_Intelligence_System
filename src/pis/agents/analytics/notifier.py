@@ -6,14 +6,18 @@ Notify, don't trade — never mutates holdings or places orders.
 
 from __future__ import annotations
 
+import ipaddress
 import json
 import logging
 import smtplib
+import socket
 import urllib.error
 import urllib.request
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from email.message import EmailMessage
+from functools import partial
 from typing import Any, Protocol, runtime_checkable
+from urllib.parse import urlparse
 
 from pis.models.alert_event import AlertEvent
 
@@ -21,6 +25,18 @@ logger = logging.getLogger(__name__)
 
 WebhookPostJson = Callable[[str, dict[str, str], dict[str, Any]], None]
 SmtpSend = Callable[[str, int, str | None, str | None, EmailMessage], None]
+IpAddress = ipaddress.IPv4Address | ipaddress.IPv6Address
+HostResolver = Callable[[str], Sequence[IpAddress]]
+
+_BLOCKED_WEBHOOK_HOSTNAMES = frozenset(
+    {
+        "localhost",
+        "localhost.localdomain",
+        "ip6-localhost",
+        "ip6-loopback",
+    }
+)
+_CGNAT_NETWORK = ipaddress.ip_network("100.64.0.0/10")
 
 
 class AlertNotifierConfigError(ValueError):
@@ -73,6 +89,120 @@ def _event_payload(event: AlertEvent) -> dict[str, Any]:
     }
 
 
+def _try_ip_literal(host: str) -> IpAddress | None:
+    try:
+        return ipaddress.ip_address(host)
+    except ValueError:
+        return None
+
+
+def _ip_is_blocked(ip: IpAddress) -> bool:
+    """True for loopback, private, link-local, CGNAT, and other non-global IPs."""
+    if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped is not None:
+        ip = ip.ipv4_mapped
+    if isinstance(ip, ipaddress.IPv4Address) and ip in _CGNAT_NETWORK:
+        return True
+    return bool(
+        ip.is_private
+        or ip.is_loopback
+        or ip.is_link_local
+        or ip.is_reserved
+        or ip.is_multicast
+        or ip.is_unspecified
+    )
+
+
+def _hostname_is_blocked(host: str) -> bool:
+    normalized = host.rstrip(".").lower()
+    return (
+        normalized in _BLOCKED_WEBHOOK_HOSTNAMES
+        or normalized.endswith(".localhost")
+        or normalized.endswith(".local")
+    )
+
+
+def _default_resolve_host(hostname: str) -> Sequence[IpAddress]:
+    try:
+        infos = socket.getaddrinfo(hostname, None)
+    except OSError as exc:
+        raise AlertNotifierConfigError(
+            f"ALERT_WEBHOOK_URL host {hostname!r} could not be resolved"
+        ) from exc
+    ips: list[IpAddress] = []
+    seen: set[str] = set()
+    for info in infos:
+        raw = info[4][0]
+        if "%" in raw:
+            raw = raw.split("%", 1)[0]
+        ip = ipaddress.ip_address(raw)
+        key = str(ip)
+        if key in seen:
+            continue
+        seen.add(key)
+        ips.append(ip)
+    if not ips:
+        raise AlertNotifierConfigError(
+            f"ALERT_WEBHOOK_URL host {hostname!r} resolved to no addresses"
+        )
+    return ips
+
+
+def validate_webhook_url(
+    url: str,
+    *,
+    resolve_host: HostResolver | None = None,
+) -> str:
+    """Require ``https`` and refuse private / link-local / loopback targets.
+
+    Hostnames are resolved (inject ``resolve_host`` in tests) so a public
+    name that points at RFC1918 / link-local is also refused.
+    """
+    stripped = url.strip()
+    if not stripped:
+        raise AlertNotifierConfigError(
+            "ALERT_WEBHOOK_URL is required for WebhookAlertNotifier"
+        )
+    parsed = urlparse(stripped)
+    if parsed.scheme.lower() != "https":
+        raise AlertNotifierConfigError(
+            "ALERT_WEBHOOK_URL must use https "
+            "(http and other schemes are refused)"
+        )
+    host = parsed.hostname
+    if not host:
+        raise AlertNotifierConfigError(
+            "ALERT_WEBHOOK_URL must include a hostname"
+        )
+    if _hostname_is_blocked(host):
+        raise AlertNotifierConfigError(
+            "ALERT_WEBHOOK_URL must not target localhost or link-local names"
+        )
+    literal = _try_ip_literal(host)
+    if literal is not None:
+        if _ip_is_blocked(literal):
+            raise AlertNotifierConfigError(
+                "ALERT_WEBHOOK_URL must not target a private or link-local "
+                "address"
+            )
+        return stripped
+    resolver = resolve_host or _default_resolve_host
+    for ip in resolver(host):
+        if _ip_is_blocked(ip):
+            raise AlertNotifierConfigError(
+                "ALERT_WEBHOOK_URL resolved to a private or link-local address"
+            )
+    return stripped
+
+
+class _NoRedirectHandler(urllib.request.HTTPRedirectHandler):
+    """Refuse redirects so an allowed https URL cannot bounce to private http."""
+
+    def redirect_request(self, *args: Any, **kwargs: Any) -> None:
+        raise AlertNotifierConfigError(
+            "alert webhook refused HTTP redirect"
+        )
+
+
 def _default_webhook_post_json(
     url: str,
     headers: dict[str, str],
@@ -84,8 +214,9 @@ def _default_webhook_post_json(
         headers=headers,
         method="POST",
     )
+    opener = urllib.request.build_opener(_NoRedirectHandler)
     try:
-        with urllib.request.urlopen(request, timeout=30) as response:
+        with opener.open(request, timeout=30) as response:
             response.read()
     except urllib.error.HTTPError as exc:
         detail = exc.read().decode("utf-8", errors="replace")
@@ -106,16 +237,17 @@ class WebhookAlertNotifier:
         webhook_url: str,
         *,
         post_json: WebhookPostJson | None = None,
+        resolve_host: HostResolver | None = None,
     ) -> None:
-        url = webhook_url.strip()
-        if not url:
-            raise AlertNotifierConfigError(
-                "ALERT_WEBHOOK_URL is required for WebhookAlertNotifier"
-            )
-        self._url = url
+        self._resolve_host = resolve_host or _default_resolve_host
+        self._url = validate_webhook_url(
+            webhook_url, resolve_host=self._resolve_host
+        )
         self._post_json = post_json or _default_webhook_post_json
 
     def notify(self, event: AlertEvent) -> None:
+        # Re-check at send time (DNS rebinding / mutated URL).
+        validate_webhook_url(self._url, resolve_host=self._resolve_host)
         headers = {"Content-Type": "application/json"}
         self._post_json(self._url, headers, _event_payload(event))
 
@@ -126,14 +258,29 @@ def _default_smtp_send(
     user: str | None,
     password: str | None,
     message: EmailMessage,
+    *,
+    allow_insecure: bool = False,
 ) -> None:
+    """Send ``message`` after STARTTLS.
+
+    Fail closed: if STARTTLS fails, do not login or send in cleartext unless
+    ``allow_insecure`` is explicitly true (``ALERT_SMTP_ALLOW_INSECURE``).
+    """
     with smtplib.SMTP(host, port, timeout=30) as smtp:
         smtp.ehlo()
         try:
             smtp.starttls()
             smtp.ehlo()
-        except smtplib.SMTPException:
-            pass
+        except (smtplib.SMTPException, OSError) as exc:
+            if not allow_insecure:
+                raise AlertNotifierConfigError(
+                    "SMTP STARTTLS failed; refusing cleartext send "
+                    "(set ALERT_SMTP_ALLOW_INSECURE=true to override)"
+                ) from exc
+            logger.warning(
+                "SMTP STARTTLS failed; sending in cleartext because "
+                "ALERT_SMTP_ALLOW_INSECURE=true"
+            )
         if user and password:
             smtp.login(user, password)
         smtp.send_message(message)
@@ -151,6 +298,7 @@ class EmailAlertNotifier:
         smtp_port: int = 587,
         smtp_user: str | None = None,
         smtp_password: str | None = None,
+        allow_insecure: bool = False,
         send: SmtpSend | None = None,
     ) -> None:
         if not to_addr.strip():
@@ -171,7 +319,10 @@ class EmailAlertNotifier:
         self._port = smtp_port
         self._user = (smtp_user or "").strip() or None
         self._password = smtp_password
-        self._send = send or _default_smtp_send
+        self._allow_insecure = bool(allow_insecure)
+        self._send = send or partial(
+            _default_smtp_send, allow_insecure=self._allow_insecure
+        )
 
     def notify(self, event: AlertEvent) -> None:
         payload = _event_payload(event)
@@ -227,7 +378,14 @@ def get_alert_notifier(provider: str | None = None) -> AlertNotifier:
                 "using stub (persist events only)"
             )
             return StubAlertNotifier()
-        return WebhookAlertNotifier(url)
+        try:
+            return WebhookAlertNotifier(url)
+        except AlertNotifierConfigError:
+            logger.warning(
+                "ALERT_NOTIFIER=webhook but ALERT_WEBHOOK_URL is not an "
+                "allowed https public URL; using stub (persist events only)"
+            )
+            return StubAlertNotifier()
     if name == "email":
         to_addr = (settings.alert_email_to or "").strip()
         from_addr = (settings.alert_email_from or "").strip()
@@ -245,5 +403,6 @@ def get_alert_notifier(provider: str | None = None) -> AlertNotifier:
             smtp_port=settings.alert_smtp_port,
             smtp_user=settings.alert_smtp_user,
             smtp_password=settings.alert_smtp_password,
+            allow_insecure=settings.alert_smtp_allow_insecure,
         )
     raise ValueError(f"unsupported alert notifier: {name!r}")

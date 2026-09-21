@@ -26,6 +26,14 @@ class MissingFxRateError(ValueError):
     """
 
 
+class ZeroMarketValueError(ValueError):
+    """Raised when invested/portfolio market value is zero or non-positive.
+
+    Weight normalization (divide by ``sum(quantity * price)``) is undefined.
+    HTTP/API callers should map this to **422 Unprocessable Entity**.
+    """
+
+
 def normalize_currency(code: str) -> str:
     """Uppercase / strip an ISO-like currency code."""
     return code.strip().upper()
@@ -610,8 +618,9 @@ def compute_exposures(
 
     Returns ``{"by_asset": {...}, "by_sector": {...}, "by_type": {...}}`` with
     each map's weights summing to 1.0 when total market value (holdings + cash)
-    is positive. Missing ``sector`` / ``type`` columns default to ``"Unknown"``
-    so legacy ETF/STOCK callers keep working.
+    is positive. Non-positive total raises ``ZeroMarketValueError``. Missing
+    ``sector`` / ``type`` columns default to ``"Unknown"`` so legacy ETF/STOCK
+    callers keep working.
     """
     cash = float(cash_balance)
     if cash < 0:
@@ -645,8 +654,10 @@ def compute_exposures(
     frame["market_value"] = frame["quantity"].astype(float) * frame["price"]
     invested = float(frame["market_value"].sum())
     total = invested + cash
-    if total <= 0:
-        raise ValueError("total portfolio market value must be positive")
+    if not np.isfinite(total) or total <= 0:
+        raise ZeroMarketValueError(
+            "total portfolio market value must be positive"
+        )
 
     by_asset = {
         str(ticker): float(value / total)

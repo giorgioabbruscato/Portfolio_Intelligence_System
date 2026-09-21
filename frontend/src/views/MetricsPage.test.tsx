@@ -88,6 +88,8 @@ const HISTORY_FIXTURE: MetricsHistoryOut = {
     ],
     drawdown: DRAWDOWN_SERIES,
   },
+  limit: 50,
+  offset: 0,
 }
 
 function mockMetricsApi(history: MetricsHistoryOut | null = HISTORY_FIXTURE) {

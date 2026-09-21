@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import UTC, date, datetime
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
@@ -13,6 +14,10 @@ from sqlalchemy.pool import StaticPool
 
 from pis.api.main import create_app
 from pis.api.routes_analytics import get_analytics_agent
+from pis.api.routes_export import (
+    export_csv_filename,
+    sanitize_export_filename_token,
+)
 from pis.api.routes_journal import get_journal_agent
 from pis.config import get_settings
 from pis.models.asset import Asset
@@ -205,3 +210,84 @@ def test_export_unknown_portfolio_404() -> None:
         assert response.status_code == 404
     finally:
         engine.dispose()
+
+
+def test_sanitize_export_filename_token_strips_unsafe_charset() -> None:
+    """Verifica §32.2: id con caratteri strani → filename safe."""
+    assert sanitize_export_filename_token("alpha") == "alpha"
+    assert sanitize_export_filename_token("my-book_1") == "my-book_1"
+    assert (
+        sanitize_export_filename_token('weird/"id\r\n;filename=pwn')
+        == "weird_id_filename_pwn"
+    )
+    assert sanitize_export_filename_token("../etc/passwd") == "etc_passwd"
+    assert sanitize_export_filename_token("café/../x") == "caf_x"
+    assert sanitize_export_filename_token("///...") == "portfolio"
+    assert export_csv_filename("holdings", "alpha") == "holdings_alpha.csv"
+    assert (
+        export_csv_filename("metrics_history", 'a"b') == "metrics_history_a_b.csv"
+    )
+
+
+def test_export_csv_content_disposition_sanitizes_portfolio_id() -> None:
+    """Verifica §32.2: Content-Disposition uses sanitized token, not raw id."""
+    weird = 'weird/"id\r\n;filename=pwn'
+    engine, app = _sqlite_client()
+    try:
+        factory = sessionmaker(bind=engine, autoflush=False, autocommit=False)
+        session = factory()
+        session.add(Portfolio(id=weird, name="Weird", base_currency="USD"))
+        session.commit()
+        session.close()
+        mock_analytics = MagicMock()
+        mock_analytics.list_snapshots.return_value = []
+        mock_journal = MagicMock()
+        mock_journal.list_entries.return_value = []
+        app.dependency_overrides[get_analytics_agent] = lambda: mock_analytics
+        app.dependency_overrides[get_journal_agent] = lambda: mock_journal
+        with TestClient(app) as client:
+            holdings = client.get(
+                "/export/holdings",
+                params={"portfolio_id": weird, "format": "csv"},
+            )
+            metrics = client.get(
+                "/export/metrics/history",
+                params={"portfolio_id": weird, "format": "csv"},
+            )
+            journal = client.get(
+                "/export/journal",
+                params={"portfolio_id": weird, "format": "csv"},
+            )
+            safe = client.get(
+                "/export/holdings",
+                params={"portfolio_id": "alpha", "format": "csv"},
+            )
+        assert holdings.status_code == 200
+        cd = holdings.headers["content-disposition"]
+        assert cd == 'attachment; filename="holdings_weird_id_filename_pwn.csv"'
+        assert "\r" not in cd and "\n" not in cd
+        assert ";filename=" not in cd
+        assert weird not in cd
+        assert metrics.headers["content-disposition"] == (
+            'attachment; filename="metrics_history_weird_id_filename_pwn.csv"'
+        )
+        assert journal.headers["content-disposition"] == (
+            'attachment; filename="journal_weird_id_filename_pwn.csv"'
+        )
+        assert safe.headers["content-disposition"] == (
+            'attachment; filename="holdings_alpha.csv"'
+        )
+    finally:
+        engine.dispose()
+
+
+def test_export_filename_sanitization_documented() -> None:
+    """§24+ docs alignment: Content-Disposition sanitization is documented."""
+    root = Path(__file__).resolve().parents[1]
+    api = (root / "docs" / "api.md").read_text(encoding="utf-8")
+    architecture = (root / "docs" / "architecture.md").read_text(encoding="utf-8")
+    deploy = (root / "docs" / "deploy.md").read_text(encoding="utf-8")
+    guide = (root / "docs" / "user-guide.md").read_text(encoding="utf-8")
+    for text in (api, architecture, deploy, guide):
+        assert "Content-Disposition" in text
+        assert "sanitiz" in text.lower()

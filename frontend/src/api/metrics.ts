@@ -21,7 +21,7 @@ export function computeMetrics(
 
 export function getMetricsHistory(
   portfolioId: string,
-  options: { start?: string; end?: string } = {},
+  options: { start?: string; end?: string; limit?: number; offset?: number } = {},
   client: ApiClient = apiClient,
 ): Promise<MetricsHistoryOut> {
   return client.get<MetricsHistoryOut>(
@@ -29,6 +29,8 @@ export function getMetricsHistory(
     {
       start: options.start,
       end: options.end,
+      limit: options.limit,
+      offset: options.offset,
     },
   )
 }

@@ -3,9 +3,15 @@
 from datetime import date
 from unittest.mock import MagicMock
 
+import pytest
+from langchain_core.runnables import RunnableLambda
 from sqlalchemy.orm import Session
 
-from pis.agents.advisor.agent import AdvisorAgent, static_json_llm
+from pis.agents.advisor.agent import (
+    AdvisorAgent,
+    AdvisorJsonParseError,
+    static_json_llm,
+)
 from pis.agents.advisor.context import AdvisorContext
 from pis.agents.advisor.schema import AdvisorProposal
 from pis.models.enums import DecisionStatus
@@ -92,5 +98,19 @@ def test_advise_without_persist_does_not_write_journal() -> None:
 
     agent.advise("default", "q")
 
+    journal.save_entry.assert_not_called()
+    assert agent.last_journal_entry is None
+
+
+def test_advise_malformed_llm_does_not_persist_journal() -> None:
+    journal = MagicMock()
+    agent = AdvisorAgent(
+        session=MagicMock(spec=Session),
+        llm=RunnableLambda(lambda _prompt: "not json"),
+        context_builder=_StubContextBuilder(),
+        journal_agent=journal,
+    )
+    with pytest.raises(AdvisorJsonParseError):
+        agent.advise("default", "q", persist=True)
     journal.save_entry.assert_not_called()
     assert agent.last_journal_entry is None

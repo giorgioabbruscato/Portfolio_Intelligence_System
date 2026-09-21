@@ -11,6 +11,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from pis.api.deps import get_current_user, get_db_session, require_api_key, require_portfolio
+from pis.api.pagination import DEFAULT_LIST_LIMIT, ListLimitQuery, ListOffsetQuery
 from pis.models.alert_event import AlertEvent
 from pis.models.alert_rule import AlertRule
 from pis.models.enums import AlertMetric, AlertOperator
@@ -120,13 +121,21 @@ def list_alert_events(
         max_length=64,
         description="Portfolio scope for alert events",
     ),
+    limit: ListLimitQuery = DEFAULT_LIST_LIMIT,
+    offset: ListOffsetQuery = 0,
 ) -> list[AlertEvent]:
-    """List recorded alert events for a portfolio (breaches only; no trade side effects)."""
+    """List recorded alert events for a portfolio (breaches only; no trade).
+
+    Newest-first. Results are capped (default ``limit=50``, max 200). Use
+    ``offset`` to page past the cap. Notify-only — no holdings mutation.
+    """
     require_portfolio(session, portfolio_id, owner=user)
     return list(
         session.scalars(
             select(AlertEvent)
             .where(AlertEvent.portfolio_id == portfolio_id)
             .order_by(AlertEvent.triggered_at.desc(), AlertEvent.id.desc())
+            .limit(limit)
+            .offset(offset)
         ).all()
     )

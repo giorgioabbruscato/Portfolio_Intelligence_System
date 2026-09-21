@@ -647,36 +647,36 @@ Obiettivo: chiudere gap di authz multi-utente e hardening ops emersi da audit/co
   - Verifica: FX assente / serie vuota → 422 non 500; docs api se status documentati
 - [x] Security headers middleware: CSP, `X-Content-Type-Options`, `Referrer-Policy`, `X-Frame-Options` / `frame-ancestors` — `main.py`
   - Verifica: headers presenti su `/health` o `/app`; nota in `docs/deploy.md`
-- [ ] CORS: allowlist esplicita di methods/headers (origins da settings invariati) — `main.py`
+- [x] CORS: allowlist esplicita di methods/headers (origins da settings invariati) — `main.py`
   - Verifica: OPTIONS Vite ok; nessun `allow_methods=["*"]` / `allow_headers=["*"]`; docs configuration
-- [ ] `.gitignore`: aggiungere `*.pem`, `*.key`, `credentials.json`, `frontend/.env`
+- [x] `.gitignore`: aggiungere `*.pem`, `*.key`, `credentials.json`, `frontend/.env`
   - Verifica: pattern presenti; `.env` ancora ignorato
-- [ ] Rate-limit bucket id = hash della API key (non plaintext) — `rate_limit.py`
+- [x] Rate-limit bucket id = hash della API key (non plaintext) — `rate_limit.py`
   - Verifica: unit test bucket = digest; comportamento 429 invariato; nota security in docs se serve
-- [ ] Sanitize `Content-Disposition` filename export (charset sicuro su `portfolio_id`) — `routes_export.py`
+- [x] Sanitize `Content-Disposition` filename export (charset sicuro su `portfolio_id`) — `routes_export.py`
   - Verifica: id con caratteri strani → filename safe; test export
-- [ ] SMTP notifier: fail closed se STARTTLS fallisce (salvo flag insecure esplicito) — `notifier.py` + config/docs
+- [x] SMTP notifier: fail closed se STARTTLS fallisce (salvo flag insecure esplicito) — `notifier.py` + config/docs
   - Verifica: mock STARTTLS fail → nessun send cleartext; knob in `.env.example` / configuration
-- [ ] Webhook URL allowlist: solo `https` + block private/link-local — `notifier.py`
+- [x] Webhook URL allowlist: solo `https` + block private/link-local — `notifier.py`
   - Verifica: http / IP privato rifiutati; docs configuration
-- [ ] Disabilitare o proteggere OpenAPI `/docs` e `/redoc` in profilo production — `main.py` + settings
+- [x] Disabilitare o proteggere OpenAPI `/docs` e `/redoc` in profilo production — `main.py` + settings
   - Verifica: prod setting → docs 404 o auth; documentato in deploy/configuration
 
 ### 32.3 Correctness & quality
 
-- [ ] Harden Advisor JSON parse (JSON mode / strip fence + `ValidationError` → 422/502) — `advisor/agent.py`
+- [x] Harden Advisor JSON parse (JSON mode / strip fence + `ValidationError` → 422/502) — `advisor/agent.py`
   - Verifica: testo LLM malformato → status controllato non 500; docs agents se comportamento cambia
-- [ ] Post-validate Advisor `metric_references` contro metriche Analytics in context — schema + agent
+- [x] Post-validate Advisor `metric_references` contro metriche Analytics in context — schema + agent
   - Verifica: numeri inventati droppati o flaggati; test; nota filosofia in docs/agents
-- [ ] `search_similar(..., portfolio_id=)` per API journal e context Advisor — journal agent + `advisor/context.py`
+- [x] `search_similar(..., portfolio_id=)` per API journal e context Advisor — journal agent + `advisor/context.py`
   - Verifica: prompt Advisor solo decisioni stesso portfolio; test isolation
-- [ ] Batch load `MarketPrice` in Analytics (`asset_id IN (...)`) — `analytics/agent.py`
+- [x] Batch load `MarketPrice` in Analytics (`asset_id IN (...)`) — `analytics/agent.py`
   - Verifica: una query per N holdings; golden metrics invariati
-- [ ] Pagination / `limit` default su decisions list, metrics history, alert events
+- [x] Pagination / `limit` default su decisions list, metrics history, alert events
   - Verifica: cap di default; overflow richiede offset/page; docs api
-- [ ] Confirm/reject holdings fingerprint scoped al `portfolio_id` (come AlertEvaluator) — `routes_decisions.py`
+- [x] Confirm/reject holdings fingerprint scoped al `portfolio_id` (come AlertEvaluator) — `routes_decisions.py`
   - Verifica: fingerprint non scans all holdings; test HITL invariato
-- [ ] Guard zero market-value prima di dividere per `weights.sum()` — `analytics/agent.py`
+- [x] Guard zero market-value prima di dividere per `weights.sum()` — `analytics/agent.py`
   - Verifica: MV zero → errore tipizzato / 422, non `ZeroDivisionError`
-- [ ] `broker_provider` non supportato → errore esplicito 4xx (non fake vuoto silenzioso) — `routes_brokers.py`
+- [x] `broker_provider` non supportato → errore esplicito 4xx (non fake vuoto silenzioso) — `routes_brokers.py`
   - Verifica: provider sconosciuto → 4xx + messaggio; docs api / agents / user-guide

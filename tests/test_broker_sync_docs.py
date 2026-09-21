@@ -42,5 +42,7 @@ def test_configuration_documents_broker_credentials() -> None:
     assert "preview" in config.lower()
     assert "confirm" in config.lower()
     assert "place_order" not in config.lower()
+    assert "400" in config
+    assert "unsupported" in config.lower()
     # §28 alignment still required by ownership/auth docs tests
     assert "PIS_MULTI_USER" in config

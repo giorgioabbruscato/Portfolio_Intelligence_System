@@ -16,6 +16,8 @@ export function listDecisions(
     status: params.status,
     start: params.start,
     end: params.end,
+    limit: params.limit,
+    offset: params.offset,
   })
 }
 

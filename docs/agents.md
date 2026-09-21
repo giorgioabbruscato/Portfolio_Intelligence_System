@@ -50,7 +50,7 @@ Inject fakes via `MarketAgent(session, price_fetcher=..., fx_fetcher=..., news_f
 
 `BrokerPositionReader` normalizes open broker positions (`ticker`, `quantity`, `avg_cost`, optional `currency` / `external_id`) for HITL preview → confirm against DB holdings. The protocol is **read-only**: no order placement, no broker writes, no holdings mutation. Inject `FakeBrokerPositionReader` in unit tests (`tests/test_broker_position_reader.py`).
 
-Default wiring: `get_broker_position_reader()` in [`routes_brokers.py`](../src/pis/api/routes_brokers.py) reads `BROKER_PROVIDER` / credential knobs from [`Settings`](../src/pis/config.py) (see [configuration.md](configuration.md) and [`.env.example`](../.env.example)). `fake` (default) → empty `FakeBrokerPositionReader`. Live adapter credentials **must** come from env / Settings only — never hardcoded.
+Default wiring: `get_broker_position_reader()` in [`routes_brokers.py`](../src/pis/api/routes_brokers.py) reads `BROKER_PROVIDER` / credential knobs from [`Settings`](../src/pis/config.py) (see [configuration.md](configuration.md) and [`.env.example`](../.env.example)). `fake` (default) → empty `FakeBrokerPositionReader`. Any other name is **unsupported** until a live adapter ships: preview/confirm return **HTTP 400** with `unsupported broker_provider` in `detail` (never a silent empty fake). Live adapter credentials **must** come from env / Settings only — never hardcoded.
 
 Diff (Python only, no LLM): `pis.services.broker_sync_diff.diff_broker_positions_vs_holdings` compares reader positions to portfolio holdings and returns a report (`would_create` / `would_update` / `would_delete` / `unchanged`) without writing. Apply via `apply_broker_sync` / API `POST /brokers/sync/confirm` (HITL only). Preview: `POST /brokers/sync/preview`. Neither path places orders.
 
@@ -99,12 +99,12 @@ Compute portfolio risk/return metrics in Python (Pandas/NumPy) and persist `metr
 |-----------|--------|-------------------|
 | `compute_and_persist` | `portfolio_id`, optional `rolling_window`, optional `benchmark_returns` | Inserts `metrics_snapshot` (sharpe, drawdown, `exposures_json`, hhi, beta, `extended_json`) |
 | `latest_snapshot` | `portfolio_id` | Latest row or `None` |
-| `list_snapshots` | `portfolio_id`, optional time range | Time-ordered snapshots |
+| `list_snapshots` | `portfolio_id`, optional time range, optional `limit`/`offset`/`newest_first` | Time-ordered snapshots (`limit=None` = unpaged, used by export) |
 | `AlertEvaluator.evaluate` | `portfolio_id`, optional `snapshot` | Compares active rules (`drawdown`, `sector_weight_max`, `cash_min`, `sharpe`) to snapshot / `cash_balance`; inserts `alert_events` on breach only; may call `AlertNotifier` |
 
-Reads holdings + `market_prices` (and related portfolio context used by the API/analytics path). `AlertEvaluator` reads `alert_rules` + latest/`provided` `metrics_snapshot` (+ `portfolios.cash_balance` for `cash_min`); writes `alert_events` when a threshold matches; then may notify via injected/`get_alert_notifier()` (`stub` default = persist only; `log` / `webhook` / `email` — see [`configuration.md`](configuration.md)). Does **not** mutate `holdings`. **Notify, don’t trade** — no orders, no auto-rebalance. Code defaults such as `DEFAULT_ROLLING_WINDOW` and metric knobs are documented in [`configuration.md`](configuration.md) (not env).
+Reads holdings + `market_prices` (and related portfolio context used by the API/analytics path). Holding OHLCV is loaded in **one** `SELECT` with `asset_id IN (...)` (`AnalyticsAgent._load_market_prices_by_asset_id`) — not one query per holding. Metric formulas are unchanged (Python/Pandas). `AlertEvaluator` reads `alert_rules` + latest/`provided` `metrics_snapshot` (+ `portfolios.cash_balance` for `cash_min`); writes `alert_events` when a threshold matches; then may notify via injected/`get_alert_notifier()` (`stub` default = persist only; `log` / `webhook` / `email` — see [`configuration.md`](configuration.md)). Email SMTP **fails closed** if STARTTLS fails (no cleartext send unless `ALERT_SMTP_ALLOW_INSECURE=true`). Webhook POSTs require **https** and refuse private / link-local / loopback URLs. Does **not** mutate `holdings`. **Notify, don’t trade** — no orders, no auto-rebalance. Code defaults such as `DEFAULT_ROLLING_WINDOW` and metric knobs are documented in [`configuration.md`](configuration.md) (not env).
 
-Typed domain errors from `metrics.py` (`MissingFxRateError`, `EmptySeriesError`, `BenchmarkAbsentError`) propagate from `compute_and_persist` when FX/series inputs cannot support a compute. HTTP `POST /analytics/metrics/{id}/compute` maps those to **422** (see [`api.md`](api.md)); they are not silent nulls on the write path.
+Typed domain errors from `metrics.py` (`MissingFxRateError`, `EmptySeriesError`, `BenchmarkAbsentError`, `ZeroMarketValueError`) propagate from `compute_and_persist` when FX/series inputs cannot support a compute. Invested market value of zero (or non-positive) is guarded **before** dividing by `weights.sum()` in `_load_inputs` — it raises `ZeroMarketValueError`, not `ZeroDivisionError`. HTTP `POST /analytics/metrics/{id}/compute` maps those to **422** (see [`api.md`](api.md)); they are not silent nulls on the write path.
 
 ### Exposures (`exposures_json`, §27)
 
@@ -122,7 +122,7 @@ ETF/STOCK portfolios keep the same `by_asset` / `by_sector` behavior; `BOND` / `
 
 | Protocol | Path | Role |
 |----------|------|------|
-| `AlertNotifier` | [`notifier.py`](../src/pis/agents/analytics/notifier.py) | Optional breach delivery after `alert_events` insert; inject fakes in tests (`RecordingAlertNotifier` / stub) |
+| `AlertNotifier` | [`notifier.py`](../src/pis/agents/analytics/notifier.py) | Optional breach delivery after `alert_events` insert; inject fakes in tests (`RecordingAlertNotifier` / stub). Email channel requires STARTTLS (fail closed unless `ALERT_SMTP_ALLOW_INSECURE`). Webhook channel requires https and refuses private/link-local URLs |
 
 Otherwise no external I/O for math. Tests use DB fixtures and synthetic price series; assert golden numbers from `metrics.py`. Do not inject LLM runnables here.
 
@@ -150,7 +150,11 @@ Synthesize a structured **textual** recommendation (`AdvisorProposal`) from Anal
 |-----------|--------|-------------------|
 | `advise` | `portfolio_id`, `query_text`, `journal_top_k`, `persist` | `AdvisorProposal` (`proposal`, `rationale`, `metric_references`, `confidence`). If `persist=True`, may write a `journal_entries` row with `status=proposed` + `proposal_json` — **never** changes holding quantities |
 
-Prompt text is built by `format_advisor_prompt`; numeric fields must come only from `AdvisorContext` (Analytics/DB), not from LLM recalculation. Public API must not expose `execute_trade` / order methods (`tests/test_advisor_hitl.py`).
+Prompt text is built by `format_advisor_prompt`; numeric fields must come only from `AdvisorContext` (Analytics/DB), not from LLM recalculation. Similar journal memory in that context is loaded with `JournalAgent.search_similar(..., portfolio_id=)` for the advised book only — other portfolios’ decisions (and unscoped/legacy rows) are not included in the prompt (`tests/test_advisor_context_journal_scope.py`). Public API must not expose `execute_trade` / order methods (`tests/test_advisor_hitl.py`).
+
+LLM output is parsed fail-closed (§32.3): OpenAI chat is requested in **JSON mode** (`response_format=json_object`); markdown code fences are stripped before `json.loads`. Unparseable text raises `AdvisorJsonParseError` (HTTP **502** on `POST /advisor/advise`). JSON that fails `AdvisorProposal` (`pydantic.ValidationError`) raises `AdvisorProposalValidationError` (HTTP **422**). Neither case is a 500, and neither persists a journal row or mutates holdings.
+
+After a valid parse, Advisor **post-validates** `metric_references` against Analytics metrics in `AdvisorContext` (`filter_metric_references` in [`schema.py`](../src/pis/agents/advisor/schema.py)). A citation is kept only when its name exists in the context catalog (snapshot scalars plus one level of `exposures_json` / `extended_json`) **and** its value matches the Analytics number (numeric-tolerant). Invented names or mismatched values are **dropped** from the returned (and persisted) proposal and flagged on `AdvisorAgent.last_dropped_metric_references`. Python remains the source of numbers; the LLM cannot inject fabricated metrics into structured citations.
 
 ### Protocols / injectables
 
@@ -158,7 +162,9 @@ Prompt text is built by `format_advisor_prompt`; numeric fields must come only f
 |---------|------|------|
 | `SupportsInvoke` / LangChain `Runnable` | ctor `llm=` | Mockable chat; production via `get_llm()` |
 | `static_json_llm(payload)` | [`agent.py`](../src/pis/agents/advisor/agent.py) | Fixed JSON stub for tests / no-key default |
-| `get_llm()` | [`llm.py`](../src/pis/agents/advisor/llm.py) | `stub` (default) or `openai` (needs `OPENAI_API_KEY`); missing key → stub |
+| `parse_advisor_proposal` / `strip_json_fence` | [`agent.py`](../src/pis/agents/advisor/agent.py) | Fence strip + JSON/schema parse; typed `AdvisorJsonParseError` / `AdvisorProposalValidationError` |
+| `filter_metric_references` / `analytics_metric_catalog` | [`schema.py`](../src/pis/agents/advisor/schema.py) | Post-validate citations against Analytics context; drop invented / mismatched numbers |
+| `get_llm()` | [`llm.py`](../src/pis/agents/advisor/llm.py) | `stub` (default) or `openai` (needs `OPENAI_API_KEY`, **JSON mode**); missing key → stub |
 | `ContextBuilder` | protocol in `agent.py`; default `AdvisorContextBuilder` | Inject fake context in unit tests |
 | `JournalAgent` | optional `journal_agent=` | Persistence + retrieval; inject with `FakeEmbeddingProvider` |
 
@@ -172,7 +178,7 @@ Advisor **may** use LangChain. Market and Analytics must remain free of Advisor/
 
 - Returns proposals only; confirm/reject/outcome are separate decision/journal paths.
 - **Must not mutate holdings** (quantity / avg_cost). Advise + optional `proposed` journal row are memory/insight only.
-- Numbers in prompts and `metric_references` are supplied from Analytics/DB context — LLM must not invent metrics.
+- Numbers in prompts and `metric_references` are supplied from Analytics/DB context — LLM must not invent metrics. After parse, citations that do not match context metrics are **dropped** (not shown as Analytics facts).
 
 ---
 
@@ -189,11 +195,11 @@ Vector memory for decisions: embed text, store/search/list entries, update outco
 | Operation | Input | Output / DB effect |
 |-----------|--------|-------------------|
 | `save_entry` | decision, reasoning_text, optional outcome/status/`proposal_json`/`portfolio_id` | Inserts `journal_entries` with embedding |
-| `list_entries` | optional portfolio/status/date filters | Newest-first list (read-only) |
-| `search_similar` | `query_text`, `top_k`, optional `portfolio_id` / `portfolio_ids` (+ `include_unscoped`) | Cosine nearest neighbors via PGVector; API search scopes by owned portfolios when multi-user |
+| `list_entries` | optional portfolio/status/date filters, optional `limit`/`offset` | Newest-first list (read-only; `limit=None` = unpaged, used by export) |
+| `search_similar` | `query_text`, `top_k`, optional `portfolio_id` / `portfolio_ids` (+ `include_unscoped`) | Cosine nearest neighbors via PGVector. API search scopes by owned portfolios when multi-user; Advisor context always passes the advised `portfolio_id` (no cross-book memory in the prompt) |
 | `update_outcome` | `entry_id`, `outcome_json` | Updates outcome; sets status toward `outcome_recorded` |
 
-Confirm / reject API routes (`POST /decisions/confirm`, `POST /decisions/reject`) call Journal save with `accepted` / `rejected` and assert holdings fingerprints unchanged.
+Confirm / reject API routes (`POST /decisions/confirm`, `POST /decisions/reject`) call Journal save with `accepted` / `rejected` and assert holdings fingerprints unchanged. The fingerprint is **portfolio-scoped** (`WHERE holdings.portfolio_id = …`, default book when the body omits `portfolio_id`) — the same pattern as `AlertEvaluator._holdings_fingerprint` — not a scan of every holding row.
 
 ### Protocols
 

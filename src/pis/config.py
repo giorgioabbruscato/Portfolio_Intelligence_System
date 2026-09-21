@@ -32,6 +32,11 @@ class Settings(BaseSettings):
     # Explicit open-API escape hatch for production only. Default false — never
     # leave this true on a shared host. Local/dev does not need this flag.
     pis_allow_open_api: bool = False
+    # OpenAPI UI (§32.2). ``None`` (unset) = auto: serve ``/docs``, ``/redoc``,
+    # ``/openapi.json`` in development; disable them in ``production`` / ``prod``
+    # (HTTP 404). ``True`` force-enables even in production (not for shared
+    # hosts). ``False`` disables in any profile.
+    pis_expose_openapi: bool | None = None
     # Multi-user (§28): when false (default), single-tenant — only the global
     # ``PIS_API_KEY`` satisfies the gate; no per-user lookup / ownership scoping.
     # When true, per-user keys and portfolio ownership isolation are enabled.
@@ -50,9 +55,15 @@ class Settings(BaseSettings):
     alert_smtp_port: int = 587
     alert_smtp_user: str | None = None
     alert_smtp_password: str | None = None
+    # Email notifier (§32.2): STARTTLS is required. Default false = fail closed
+    # (no cleartext send) if STARTTLS fails. Set true only for an explicit
+    # insecure override — never on shared / production SMTP.
+    alert_smtp_allow_insecure: bool = False
     # Broker sync (§29): credentials for a future live BrokerPositionReader only.
-    # Default ``fake`` = empty in-memory reader (tests / local). Never place orders.
-    # Put real keys only in local gitignored ``.env`` — never in source or ``.env.example``.
+    # Default ``fake`` = empty in-memory reader (tests / local). Unknown names
+    # fail closed on broker sync endpoints (HTTP 400), never a silent empty fake.
+    # Never place orders. Put real keys only in local gitignored ``.env`` —
+    # never in source or ``.env.example``.
     broker_provider: str = "fake"
     broker_api_key: str | None = None
     broker_api_secret: str | None = None
@@ -86,6 +97,17 @@ def open_api_allowed(settings: Settings) -> bool:
         return False
     if settings.pis_allow_open_api:
         return True
+    return not is_production_env(settings)
+
+
+def openapi_docs_enabled(settings: Settings) -> bool:
+    """Whether FastAPI should mount ``/docs``, ``/redoc``, and ``/openapi.json``.
+
+    - Explicit ``pis_expose_openapi`` True/False wins in every profile.
+    - Unset (``None``): enabled outside production; disabled in production/prod.
+    """
+    if settings.pis_expose_openapi is not None:
+        return settings.pis_expose_openapi
     return not is_production_env(settings)
 
 

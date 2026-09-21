@@ -7,7 +7,7 @@ from unittest.mock import MagicMock, patch
 
 from fastapi.testclient import TestClient
 
-from pis.api.main import create_app
+from pis.api.main import CORS_ALLOW_HEADERS, CORS_ALLOW_METHODS, create_app
 from pis.api.spa import SPA_MOUNT_PATH
 from pis.config import Settings
 
@@ -63,6 +63,75 @@ def test_options_cors_allows_vite_origin() -> None:
         )
     assert response.status_code == 200
     assert response.headers.get("access-control-allow-origin") == VITE_ORIGIN
+
+
+def test_options_cors_vite_preflight_allows_spa_method_and_headers() -> None:
+    """Vite SPA preflight: POST + Content-Type + X-API-Key (not wildcards)."""
+    app = create_app(settings=_settings(), engine=MagicMock())
+    with TestClient(app) as client:
+        response = client.options(
+            "/advisor/advise",
+            headers={
+                "Origin": VITE_ORIGIN,
+                "Access-Control-Request-Method": "POST",
+                "Access-Control-Request-Headers": "content-type,x-api-key,accept",
+            },
+        )
+    assert response.status_code == 200
+    assert response.headers.get("access-control-allow-origin") == VITE_ORIGIN
+    allowed_methods = {
+        part.strip().upper()
+        for part in (response.headers.get("access-control-allow-methods") or "").split(",")
+        if part.strip()
+    }
+    assert "*" not in allowed_methods
+    assert {"GET", "POST", "PATCH", "DELETE"}.issubset(allowed_methods)
+    allowed_headers = {
+        part.strip().lower()
+        for part in (response.headers.get("access-control-allow-headers") or "").split(",")
+        if part.strip()
+    }
+    assert "*" not in allowed_headers
+    assert {"content-type", "x-api-key", "accept"}.issubset(allowed_headers)
+
+
+def test_cors_methods_and_headers_are_explicit_allowlists() -> None:
+    from starlette.middleware.cors import CORSMiddleware
+
+    app = create_app(settings=_settings(), engine=MagicMock())
+    cors_kwargs = None
+    for mw in app.user_middleware:
+        if mw.cls is CORSMiddleware:
+            cors_kwargs = mw.kwargs
+            break
+    assert cors_kwargs is not None
+    methods = list(cors_kwargs["allow_methods"])
+    headers = list(cors_kwargs["allow_headers"])
+    assert methods == list(CORS_ALLOW_METHODS)
+    assert headers == list(CORS_ALLOW_HEADERS)
+    assert "*" not in methods
+    assert "*" not in headers
+    # Literal Verifica: source must not pass wildcard lists to CORSMiddleware.
+    main_src = Path(__file__).resolve().parents[1] / "src" / "pis" / "api" / "main.py"
+    text = main_src.read_text(encoding="utf-8")
+    assert 'allow_methods=["*"]' not in text
+    assert "allow_methods=['*']" not in text
+    assert 'allow_headers=["*"]' not in text
+    assert "allow_headers=['*']" not in text
+
+
+def test_options_cors_rejects_unknown_request_header() -> None:
+    app = create_app(settings=_settings(), engine=MagicMock())
+    with TestClient(app) as client:
+        response = client.options(
+            "/health",
+            headers={
+                "Origin": VITE_ORIGIN,
+                "Access-Control-Request-Method": "GET",
+                "Access-Control-Request-Headers": "x-not-on-allowlist",
+            },
+        )
+    assert response.status_code == 400
 
 
 def test_get_with_vite_origin_includes_cors_header() -> None:

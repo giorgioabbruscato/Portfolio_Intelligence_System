@@ -103,7 +103,12 @@ def test_advisor_context_contains_python_computed_metrics(advisor_ctx_session) -
         }
     )
     journal = JournalAgent(advisor_ctx_session, embedding_provider=provider)
-    journal.save_entry("Hold", "prior hold", entry_date=date(2024, 5, 1))
+    journal.save_entry(
+        "Hold",
+        "prior hold",
+        entry_date=date(2024, 5, 1),
+        portfolio_id="default",
+    )
 
     context = AdvisorContextBuilder(
         advisor_ctx_session,
@@ -120,3 +125,49 @@ def test_advisor_context_contains_python_computed_metrics(advisor_ctx_session) -
     assert prompt["recent_news"][0]["title"] == "VWCE AUM hits new high"
     assert prompt["recent_news"][0]["ticker"] == "VWCE"
     assert prompt["similar_journal_entries"][0]["decision"] == "Hold"
+
+
+@pytest.mark.integration
+def test_advisor_context_journal_isolated_to_same_portfolio(advisor_ctx_session) -> None:
+    """Similar journal hits in Advisor context must not leak other portfolios."""
+    provider = _FixedEmbeddings(
+        {
+            "alice hold": _basis(0),
+            "bob hold": _basis(0),
+            "legacy hold": _basis(0),
+            "advise on portfolio": _basis(0),
+        }
+    )
+    journal = JournalAgent(advisor_ctx_session, embedding_provider=provider)
+    journal.save_entry(
+        "Hold Alice",
+        "alice hold",
+        entry_date=date(2024, 5, 1),
+        portfolio_id="alice",
+    )
+    journal.save_entry(
+        "Hold Bob",
+        "bob hold",
+        entry_date=date(2024, 5, 2),
+        portfolio_id="bob",
+    )
+    journal.save_entry(
+        "Hold Legacy",
+        "legacy hold",
+        entry_date=date(2024, 5, 3),
+    )
+
+    from pis.agents.advisor.agent import format_advisor_prompt
+
+    context = AdvisorContextBuilder(
+        advisor_ctx_session,
+        journal_agent=journal,
+    ).build("alice", query_text="advise on portfolio")
+
+    prompt = context.to_prompt_dict()
+    decisions = [row["decision"] for row in prompt["similar_journal_entries"]]
+    assert decisions == ["Hold Alice"]
+    text = format_advisor_prompt(context, "advise on portfolio")
+    assert "Hold Alice" in text
+    assert "Hold Bob" not in text
+    assert "Hold Legacy" not in text

@@ -134,7 +134,11 @@ class AdvisorContextBuilder:
 
         similar = [
             _journal_row(entry)
-            for entry in self._journal.search_similar(query_text, top_k=journal_top_k)
+            for entry in self._journal.search_similar(
+                query_text,
+                top_k=journal_top_k,
+                portfolio_id=portfolio_id,
+            )
         ]
 
         return AdvisorContext(

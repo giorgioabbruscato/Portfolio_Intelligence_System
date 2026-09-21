@@ -11,8 +11,13 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
 from pis.agents.analytics.agent import AnalyticsAgent
-from pis.agents.analytics.metrics import EmptySeriesError, MissingFxRateError
+from pis.agents.analytics.metrics import (
+    EmptySeriesError,
+    MissingFxRateError,
+    ZeroMarketValueError,
+)
 from pis.api.deps import get_current_user, get_db_session, require_api_key, require_portfolio
+from pis.api.pagination import DEFAULT_LIST_LIMIT, ListLimitQuery, ListOffsetQuery
 from pis.models.metrics_snapshot import MetricsSnapshot
 from pis.models.portfolio import Portfolio
 from pis.models.user import User
@@ -44,6 +49,8 @@ class MetricsHistoryOut(BaseModel):
     snapshots: list[MetricsOut]
     # Convenience series for charts (§17.6): scalars over snapshot times.
     series: dict[str, list[dict[str, Any]]]
+    limit: int
+    offset: int
 
 
 def get_analytics_agent(session: Session = Depends(get_db_session)) -> AnalyticsAgent:
@@ -106,21 +113,36 @@ def get_metrics_history(
     end: datetime | None = Query(
         default=None, description="Inclusive end of snapshot time range"
     ),
+    limit: ListLimitQuery = DEFAULT_LIST_LIMIT,
+    offset: ListOffsetQuery = 0,
 ) -> MetricsHistoryOut:
     """Return metrics history for a portfolio (DB/Analytics numbers only).
 
     Each snapshot may include ``beta`` and ``extended_json`` (correlation matrix,
     equity curve, rolling series, contributions) when previously persisted.
     Response rows also include current portfolio cash / base_currency / benchmark.
+    Results are capped (default ``limit=50``, max 200) to the newest window,
+    then returned in ascending time for charts. Use ``offset`` to page older
+    snapshots past the cap.
     """
     portfolio = require_portfolio(session, portfolio_id, owner=user)
     if start is not None and end is not None and start > end:
         raise HTTPException(status_code=400, detail="start must be <= end")
-    snapshots = agent.list_snapshots(portfolio_id, start=start, end=end)
+    snapshots = agent.list_snapshots(
+        portfolio_id,
+        start=start,
+        end=end,
+        limit=limit,
+        offset=offset,
+        newest_first=True,
+    )
+    snapshots = list(reversed(snapshots))
     return MetricsHistoryOut(
         portfolio_id=portfolio_id,
         snapshots=[_metrics_out(s, portfolio) for s in snapshots],
         series=_history_series(snapshots),
+        limit=limit,
+        offset=offset,
     )
 
 
@@ -143,8 +165,9 @@ def compute_metrics(
     portfolio = require_portfolio(session, portfolio_id, owner=user)
     try:
         snapshot = agent.compute_and_persist(portfolio_id)
-    except (MissingFxRateError, EmptySeriesError) as exc:
-        # Domain failures (missing FX, empty/short series, absent benchmark) → 422, not 500.
+    except (MissingFxRateError, EmptySeriesError, ZeroMarketValueError) as exc:
+        # Domain failures (missing FX, empty/short series, absent benchmark,
+        # zero invested market value) → 422, not 500 / ZeroDivisionError.
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail=str(exc),
