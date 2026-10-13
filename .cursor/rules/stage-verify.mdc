@@ -1,0 +1,11 @@
+---
+description: ICM stage 03 verify contract when editing verify stage files
+globs: stages/03_verify/**
+alwaysApply: false
+---
+
+# Stage 03 — Verify
+
+- Read `stages/03_verify/CONTEXT.md` and prior stage outputs.
+- Follow `.cursor/skills/verify-change/`; run `bash scripts/verify_gate.sh` (+ integration when needed).
+- Write `stages/03_verify/output/verification.md`. Fail closed — do not mark TODO done on failure.

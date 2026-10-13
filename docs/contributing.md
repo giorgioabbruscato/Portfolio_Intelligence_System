@@ -2,7 +2,7 @@
 
 How to change this codebase safely. Proposals only — **no automatic trade execution**.
 
-For coding-agent workflow detail (TODO loop, isolation, secret hygiene), see [`AGENTS.md`](../AGENTS.md). Skills live under [`.cursor/skills/`](../.cursor/skills/).
+For coding-agent workflow detail (ICM-on-Cursor stages, TODO loop, isolation, secret hygiene), see [`AGENTS.md`](../AGENTS.md) and [`CONTEXT.md`](../CONTEXT.md). Skills live under [`.cursor/skills/`](../.cursor/skills/). L3 index: [`_config/README.md`](../_config/README.md).
 
 ## Philosophy (do not break)
 
@@ -28,7 +28,7 @@ Copy-paste from the repo root:
 
 ```bash
 pip install -e ".[dev]"
-docker compose up -d
+docker compose up -d db   # or `make up` for full stack
 pytest -q
 pytest -m integration
 bash scripts/verify_gate.sh
@@ -38,9 +38,9 @@ VERIFY_INTEGRATION=1 bash scripts/verify_gate.sh
 | Command | Purpose |
 |---------|---------|
 | `pip install -e ".[dev]"` | Editable install + dev tools (prefer `-c requirements.lock` for pinned installs; see root README) |
-| `docker compose up -d` | Start TimescaleDB + PGVector (details: [`README_SETUP.md`](../README_SETUP.md)) |
+| `docker compose up -d db` | Start TimescaleDB + PGVector only (details: [`README_SETUP.md`](../README_SETUP.md)); `make up` starts db + api/SPA |
 | `pytest -q` | Unit tests (integration marker excluded by default) |
-| `pytest -m integration` | DB-backed tests; requires healthy Compose |
+| `pytest -m integration` | DB-backed tests; requires healthy Compose DB |
 | `bash scripts/verify_gate.sh` | Unit gate used before marking TODO items done |
 | `VERIFY_INTEGRATION=1 bash scripts/verify_gate.sh` | Unit + integration gate |
 
@@ -72,14 +72,18 @@ Before your first substantive edit:
 6. Run the relevant tests, then `bash scripts/verify_gate.sh` (add `VERIFY_INTEGRATION=1` when the Verifica needs Docker DB).
 7. **§24+ documentation obligation:** from section 24 onward in [`TODO.md`](../TODO.md), every checklist item must update the relevant docs (`docs/architecture.md`, `docs/schema.md`, `docs/api.md`, `docs/agents.md`, `docs/configuration.md`, this file when contributor workflow changes, root [`README.md`](../README.md) / [`README_SETUP.md`](../README_SETUP.md), and [`.env.example`](../.env.example) when new knobs appear). Do **not** mark `- [x]` if behavior / API / schema / config changed without matching docs. Hub: [`docs/README.md`](README.md).
 
-## AGENTS.md and skills
+## Agent workspace (ICM on Cursor) and skills
 
 | Resource | Role |
 |----------|------|
-| [`AGENTS.md`](../AGENTS.md) | Agent-facing rules, canonical commands, TODO protocol, frontend pointer |
-| [`.cursor/skills/implement-todo-item/`](../.cursor/skills/implement-todo-item/SKILL.md) | Implement one TODO item with Schema→Code→Test→Integration |
-| [`.cursor/skills/verify-change/`](../.cursor/skills/verify-change/SKILL.md) | Fail-closed gate before marking `- [x]` |
-| [`.cursor/skills/loop-todo/`](../.cursor/skills/loop-todo/SKILL.md) | Autonomous `/loop` protocol (local) |
+| [`AGENTS.md`](../AGENTS.md) | Cursor Layer 0: identity, commands, ICM layer map |
+| [`CONTEXT.md`](../CONTEXT.md) | Layer 1: stage → skill routing |
+| [`stages/`](../stages/) | Layer 2 contracts + Layer 4 `output/` per stage 01→04 |
+| [`_config/README.md`](../_config/README.md) | Layer 3 index (pointers to rules + docs) |
+| [`setup/questionnaire.md`](../setup/questionnaire.md) | Human pre-run checklist |
+| [`.cursor/skills/implement-todo-item/`](../.cursor/skills/implement-todo-item/SKILL.md) | Orchestrator: one TODO item through ICM 01→04 |
+| [`.cursor/skills/verify-change/`](../.cursor/skills/verify-change/SKILL.md) | Fail-closed gate + `stages/03_verify/output/verification.md` |
+| [`.cursor/skills/loop-todo/`](../.cursor/skills/loop-todo/SKILL.md) | Autonomous `/loop` (one ICM cycle per tick) |
 | [`.cursor/skills/agent-isolation-check/`](../.cursor/skills/agent-isolation-check/SKILL.md) | Market/Analytics must not import LLM SDKs |
 | [`.cursor/skills/secret-hygiene-check/`](../.cursor/skills/secret-hygiene-check/SKILL.md) | Before commit/PR only |
 

@@ -1,0 +1,11 @@
+---
+description: ICM stage 02 implement contract when editing implement stage files
+globs: stages/02_implement/**
+alwaysApply: false
+---
+
+# Stage 02 — Implement
+
+- Read `stages/02_implement/CONTEXT.md` and `stages/01_scope/output/scope.md`.
+- Schema→Code→Test under `src/pis/` (or `frontend/` for UI); respect coding-standards and security rules.
+- Write `stages/02_implement/output/implementation.md`. No LLM math; no trade execution.

@@ -1,12 +1,24 @@
 # Database setup (Docker)
 
-Local PostgreSQL with TimescaleDB and PGVector via Docker Compose.
+Local PostgreSQL with TimescaleDB and PGVector via Docker Compose. The default Compose file also builds/runs the **API + SPA** (`api` service). Use `docker compose up -d db` when you only need the database (CI, host uvicorn).
 
 ## Prerequisites
 
 - Docker and Docker Compose
 
-## First-time setup
+## Full stack (db + API + SPA)
+
+```bash
+cp .env.example .env
+make up                # or: docker compose up -d --build
+# Health: http://127.0.0.1:8000/health
+# SPA:    http://127.0.0.1:8000/app/
+make down
+```
+
+The API container runs `alembic upgrade head` on start and serves `frontend/dist` at `/app`.
+
+## First-time setup (DB only)
 
 1. Copy env file:
 
@@ -17,7 +29,7 @@ cp .env.example .env
 2. Start the database:
 
 ```bash
-docker compose up -d
+docker compose up -d db
 ```
 
 3. Wait until healthy:
@@ -137,7 +149,7 @@ For exposing the API beyond a laptop (auth, providers, reverse proxy, no-trade c
 
 ## Scheduled price fetch (optional)
 
-Plain `docker compose up -d` only starts `db`. To run a one-shot MarketAgent fetch via the `fetch` profile:
+`fetch-prices` / `run-alerts` are profile-gated and do **not** start with plain `docker compose up -d`. To run a one-shot MarketAgent fetch via the `fetch` profile:
 
 ```bash
 FETCH_TICKER=SPY FETCH_PERIOD=5d docker compose --profile fetch run --rm fetch-prices

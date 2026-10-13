@@ -21,7 +21,8 @@ Then follow the reading order below for your role.
 |----------|------------------|
 | [README.md](../README.md) | Project overview, philosophy, and quick start for the MVP. |
 | [README_SETUP.md](../README_SETUP.md) | Docker Compose DB bootstrap (TimescaleDB + PGVector), health checks, backup/restore + Alembic. |
-| [AGENTS.md](../AGENTS.md) | Coding-agent guidance: philosophy, canonical commands, and TODO workflow. |
+| [AGENTS.md](../AGENTS.md) | Cursor Layer 0: ICM-on-Cursor identity, commands, TODO via stages 01→04. |
+| [CONTEXT.md](../CONTEXT.md) | Cursor Layer 1: stage routing and skill map. |
 | [DESIGN.md](../DESIGN.md) | UI design system (tokens, typography, components) for the React SPA. |
 | [architecture.md](architecture.md) | System philosophy (+ §30 checklist), stack, agents, data/API flow §12–§29, and HITL boundaries. |
 | [schema.md](schema.md) | Database enums, tables, FK rules, and embedding-dimension notes. |
@@ -31,6 +32,20 @@ Then follow the reading order below for your role.
 | [user-guide.md](user-guide.md) | End-user HITL guide (SPA pages, walkthrough, practical `X-API-Key` / public `/health`, proposals only; expanded in §31). |
 | [deploy.md](deploy.md) | Production readiness checklist: Compose DB, migrations, `PIS_API_KEY`, LLM/embeddings, reverse proxy, no trade. |
 | [contributing.md](contributing.md) | Schema→Code→Test→Integration, canonical commands, product DoD (pytest + CI without OpenAI key). |
+
+## Agent workspace (ICM on Cursor)
+
+Coding agents use Interpretable Context Methodology mapped to Cursor primitives — not a separate Claude Code layout.
+
+| Layer | Path |
+|-------|------|
+| 0 Identity | [`AGENTS.md`](../AGENTS.md), [`.cursor/rules/icm-workspace.mdc`](../.cursor/rules/icm-workspace.mdc) |
+| 1 Routing | [`CONTEXT.md`](../CONTEXT.md) |
+| 2 Stage contracts | [`stages/01_scope/`](../stages/01_scope/) … [`04_docs/`](../stages/04_docs/) |
+| 3 Stable refs | This hub, [`.cursor/rules/`](../.cursor/rules/), [`_config/README.md`](../_config/README.md), [`DESIGN.md`](../DESIGN.md) |
+| 4 Run artifacts | `stages/*/output/` (gitignored except `.gitkeep`) |
+
+TODO work: skill [`implement-todo-item`](../.cursor/skills/implement-todo-item/SKILL.md) walks stages 01→04 per item. Pre-run human checklist: [`setup/questionnaire.md`](../setup/questionnaire.md).
 
 ## Holdings CSV format (§26)
 
@@ -68,7 +83,7 @@ AAPL,2,190.0,alpha
 5. [agents.md](agents.md) — agent contracts, protocols, and where to inject fakes
 6. [api.md](api.md) — HTTP routes, auth, and what mutates the DB
 7. [contributing.md](contributing.md) — Schema→Code→Test→Integration and first-change checklist
-8. [AGENTS.md](../AGENTS.md) — how to work in this repo (commands, TODO loop)
+8. [AGENTS.md](../AGENTS.md) / [CONTEXT.md](../CONTEXT.md) — Cursor ICM layers and TODO stages
 9. [DESIGN.md](../DESIGN.md) — only if you change the React SPA (`frontend/`)
 
 ### Operator (run / operate locally)
@@ -91,6 +106,6 @@ AAPL,2,190.0,alpha
 4. [configuration.md](configuration.md) — Settings vs code defaults before adding knobs
 5. [agents.md](agents.md) — protocols, fakes, isolation, HITL before changing agents
 6. [contributing.md](contributing.md) — first-change checklist, verify gate, §24+ docs obligation
-7. [AGENTS.md](../AGENTS.md) — agent-facing TODO loop and skills pointers
+7. [AGENTS.md](../AGENTS.md) / [CONTEXT.md](../CONTEXT.md) — ICM-on-Cursor TODO stages and skills
 8. [DESIGN.md](../DESIGN.md) — SPA surfaces only
 9. [README.md](../README.md) / [README_SETUP.md](../README_SETUP.md) — keep quick start and DB setup accurate when behavior changes

@@ -37,6 +37,19 @@ describe('api client fetch wrapper', () => {
     vi.restoreAllMocks()
   })
 
+  it('uses relative same-origin URLs when baseUrl is empty', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse([]))
+    const client = createApiClient({
+      baseUrl: '',
+      fetch: fetchMock as unknown as typeof fetch,
+    })
+
+    await listPortfolios(client)
+
+    const [url] = fetchMock.mock.calls[0] as [string, RequestInit]
+    expect(url).toBe('/portfolios')
+  })
+
   it('listPortfolios GETs /portfolios', async () => {
     const list: PortfolioOut[] = [
       {

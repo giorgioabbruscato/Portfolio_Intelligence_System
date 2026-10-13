@@ -1,0 +1,11 @@
+---
+description: ICM stage 04 docs contract when editing docs stage files
+globs: stages/04_docs/**
+alwaysApply: false
+---
+
+# Stage 04 — Docs
+
+- Read `stages/04_docs/CONTEXT.md`; require stage 03 pass before marking TODO.
+- §24+ update matching `docs/` (and §27+ `docs/user-guide.md` for user-facing changes).
+- Write `stages/04_docs/output/docs-changelog.md`. No trade/execution features in docs.

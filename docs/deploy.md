@@ -13,8 +13,8 @@ Use this before exposing the API (or SPA) on a shared host. Secrets stay in loca
 
 | # | Area | Check | Notes |
 |---|------|--------|--------|
-| 1 | **DB** | Postgres (TimescaleDB + PGVector) is up and healthy | `docker compose up -d` then `docker compose ps` → `healthy`. See [README_SETUP.md](../README_SETUP.md). |
-| 2 | **Migrations** | Schema at Alembic head | From repo root (venv active): `alembic upgrade head`. After wipe/restore, re-run when the dump does not already match this checkout. |
+| 1 | **DB** | Postgres (TimescaleDB + PGVector) is up and healthy | `make up` / `docker compose up -d` (full stack) or `docker compose up -d db` then `docker compose ps` → `db` healthy. See [README_SETUP.md](../README_SETUP.md). |
+| 2 | **Migrations** | Schema at Alembic head | Full-stack API entrypoint runs `alembic upgrade head`. Host process: from repo root (venv active) `alembic upgrade head`. After wipe/restore, re-run when the dump does not already match this checkout. |
 | 3 | **Env / secrets** | `.env` present; placeholders replaced only locally | `DATABASE_URL`, `POSTGRES_*` / `DB_*` match Compose. Prefer strong `POSTGRES_PASSWORD` outside laptop defaults. Do not commit `.env`, `frontend/.env`, `*.pem`, `*.key`, or `credentials.json` — they are gitignored ([configuration.md](configuration.md#secret-hygiene-checklist)). |
 | 4 | **`PIS_API_KEY`** | Set a strong shared key for any non-local exposure | Empty = open local mode. When set, write/advise routes require `X-API-Key`. `/health` stays public. SPA: `VITE_PIS_API_KEY` mirrors the same value (never commit). |
 | 5 | **LLM / embeddings providers** | Choose safe defaults or real providers deliberately | Local/CI: `EMBEDDING_PROVIDER=fake`, `LLM_PROVIDER=stub` (no `OPENAI_API_KEY`). Production insight: `openai` + key only in `.env`. Mismatch of embedding dimensions ↔ PGVector is an operator responsibility ([schema.md](schema.md)). |
@@ -28,16 +28,20 @@ Use this before exposing the API (or SPA) on a shared host. Secrets stay in loca
 
 ---
 
-## Compose (DB + optional jobs)
+## Compose (db + api + optional jobs)
 
-The default [docker-compose.yml](../docker-compose.yml) runs **Postgres only** (`db`). Application processes (API, Vite) usually run on the host or a separate image you own.
+The default [docker-compose.yml](../docker-compose.yml) starts **`db` + `api`** (FastAPI serves the Vite SPA at `/app`). One-liner: `make up` (see root [Makefile](../Makefile)).
 
 ```bash
 cp .env.example .env   # edit secrets locally
-docker compose up -d
-docker compose ps      # wait until healthy
-alembic upgrade head
+make up                # or: docker compose up -d --build
+docker compose ps      # wait until db healthy and api running
+# http://127.0.0.1:8000/health  ·  http://127.0.0.1:8000/app/
 ```
+
+DB-only (CI / host uvicorn): `docker compose up -d db`.
+
+The Compose `api` service overrides `DATABASE_URL` to reach Postgres at `@db:5432` (host `.env` still uses `localhost:5433` for local tools).
 
 Optional one-shot profiles (still HITL / notify-only — no trades):
 
@@ -53,7 +57,7 @@ Example: `FETCH_TICKER=SPY docker compose --profile fetch run --rm fetch-prices`
 - Do **not** publish Postgres to the public internet. Bind the host port only on localhost, or omit host ports and attach the API container to the Compose network.
 - Override `POSTGRES_PASSWORD` (and matching `DATABASE_URL`) away from the laptop default `pis_dev_password`.
 - Keep a named volume (`pis_pgdata`) and a tested restore path before go-live.
-- A full “API in Compose” stack is optional: mount/build the app image yourself, set `DATABASE_URL` to `…@db:5432/…`, and keep the same env checklist above. PIS does not ship a mandatory prod app service in Compose today.
+- Prefer `make up` / Compose `api` for laptop and small deploy; put a reverse proxy in front of port `8000` for TLS.
 
 ---
 

@@ -1,0 +1,11 @@
+---
+description: ICM stage 01 scope contract when editing scope stage files
+globs: stages/01_scope/**
+alwaysApply: false
+---
+
+# Stage 01 — Scope
+
+- Read `stages/01_scope/CONTEXT.md`.
+- Select one TODO item; load `docs/architecture.md` (+ `docs/schema.md` if data).
+- Write only `stages/01_scope/output/scope.md` (goal, paths, Verifica). No code changes in this stage.

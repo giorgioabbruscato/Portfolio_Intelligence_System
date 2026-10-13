@@ -1,0 +1,12 @@
+---
+description: ICM-on-Cursor workspace routing — follow CONTEXT.md and stages for TODO work
+alwaysApply: true
+---
+
+# ICM workspace (Cursor)
+
+- Layer 0: `AGENTS.md`. Layer 1: `CONTEXT.md`. Do not use `CLAUDE.md` as entry.
+- For TODO / MVP work: run stages **01_scope → 02_implement → 03_verify → 04_docs** via `.cursor/skills/implement-todo-item/`; write Layer 4 under `stages/*/output/`.
+- Load Layer 3 from `.cursor/rules/*.mdc`, `docs/`, `DESIGN.md`, and `_config/README.md` — do not invent alternate package layouts outside `src/pis/`.
+- Human may edit `stages/*/output/*.md` between stages; read what is left there.
+- No automatic trades; do not commit unless the user explicitly asks.

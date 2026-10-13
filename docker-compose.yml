@@ -16,6 +16,31 @@ services:
       timeout: 5s
       retries: 10
 
+  # FastAPI + SPA (frontend/dist at /app). Plain `docker compose up -d` starts db + api.
+  # DB-only (CI / local pytest): `docker compose up -d db`
+  api:
+    build: .
+    ports:
+      - "${API_PORT:-8000}:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      # Host .env uses localhost:5433; in-compose always reach Postgres via service DNS.
+      DATABASE_URL: postgresql+psycopg2://${POSTGRES_USER:-pis}:${POSTGRES_PASSWORD:-pis_dev_password}@db:5432/${POSTGRES_DB:-pis}
+      SERVE_FRONTEND: "true"
+      FRONTEND_DIST_DIR: frontend/dist
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://127.0.0.1:8000,http://localhost:8000}
+      EMBEDDING_PROVIDER: ${EMBEDDING_PROVIDER:-fake}
+      LLM_PROVIDER: ${LLM_PROVIDER:-stub}
+      LLM_MODEL: ${LLM_MODEL:-gpt-4o-mini}
+      PIS_ENV: ${PIS_ENV:-development}
+      PIS_API_KEY: ${PIS_API_KEY:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+
   # One-shot MarketAgent fetch (profile: fetch). Does not run with plain `docker compose up -d`.
   # Example: FETCH_TICKER=SPY FETCH_PERIOD=5d docker compose --profile fetch run --rm fetch-prices
   fetch-prices:

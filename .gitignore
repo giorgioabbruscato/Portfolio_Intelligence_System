@@ -19,3 +19,7 @@ htmlcov/
 .npm-cache/
 frontend/node_modules/
 frontend/dist/
+
+# ICM Layer 4 run artifacts (keep directory via .gitkeep)
+stages/*/output/*
+!stages/*/output/.gitkeep

@@ -53,7 +53,8 @@ jobs:
         run: pip install -e ".[dev]" -c requirements.lock
 
       - name: Start TimescaleDB + PGVector
-        run: docker compose up -d --wait
+        # DB only — full stack also builds/starts `api` (not needed for pytest).
+        run: docker compose up -d --wait db
 
       - name: Run integration tests
         run: pytest -q -m integration

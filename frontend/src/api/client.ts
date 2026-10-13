@@ -49,7 +49,9 @@ function defaultBaseUrl(): string {
   if (typeof fromEnv === 'string' && fromEnv.trim()) {
     return trimTrailingSlash(fromEnv.trim())
   }
-  return 'http://127.0.0.1:8000'
+  // Empty / unset = same-origin (Docker SPA at /app, or relative fetch).
+  // Vite-dev: set VITE_API_BASE_URL=http://127.0.0.1:8000 in frontend/.env.
+  return ''
 }
 
 export type ApiClient = ReturnType<typeof createApiClient>

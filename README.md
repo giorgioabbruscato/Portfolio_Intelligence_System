@@ -25,7 +25,26 @@ Supported `AssetType` values: **`ETF`**, **`STOCK`**, **`BOND`**, **`CRYPTO`**, 
 
 ## Quick start
 
-### 1. Clone and install
+### Docker (db + API + SPA) — one liner
+
+```bash
+cp .env.example .env   # edit secrets locally; never commit .env
+make up                # or: docker compose up -d --build
+```
+
+- Health: [http://127.0.0.1:8000/health](http://127.0.0.1:8000/health)
+- Product UI: [http://127.0.0.1:8000/app/](http://127.0.0.1:8000/app/)
+- Stop: `make down` (or `docker compose down`)
+
+Migrations run automatically on API container start. Makefile targets: `make help`.
+
+DB-only (CI / local pytest against host venv): `docker compose up -d db`.
+
+Docker details (stop, reset volume, extensions, **backup/restore**): [`README_SETUP.md`](README_SETUP.md). Deploy notes: [`docs/deploy.md`](docs/deploy.md).
+
+### Dev on host (venv + Vite hot reload)
+
+#### 1. Clone and install
 
 Direct dependencies are **pinned** in `pyproject.toml`. For a fully reproducible tree (transitive pins), use the constraints lockfile:
 
@@ -40,22 +59,20 @@ cp .env.example .env
 
 `requirements.lock` constrains the whole dependency graph. After intentional upgrades, refresh pins in `pyproject.toml` and regenerate the lock (`pip install -e ".[dev]"` then `pip freeze` excluding the editable `pis` line).
 
-### 2. Start the database
+#### 2. Start the database
 
 ```bash
-docker compose up -d
+docker compose up -d db
 docker compose ps   # wait until healthy
 ```
 
-Docker details (stop, reset volume, extensions, **backup/restore + Alembic**): see [`README_SETUP.md`](README_SETUP.md).
-
-### 3. Run migrations
+#### 3. Run migrations
 
 ```bash
 alembic upgrade head
 ```
 
-### 4. Start the API
+#### 4. Start the API
 
 ```bash
 uvicorn pis.api.main:app --reload --host 0.0.0.0 --port 8000
@@ -64,7 +81,7 @@ uvicorn pis.api.main:app --reload --host 0.0.0.0 --port 8000
 - Health: [http://127.0.0.1:8000/health](http://127.0.0.1:8000/health)
 - Product UI (React SPA §17): [http://127.0.0.1:8000/app/](http://127.0.0.1:8000/app/) after `npm run build` with `SERVE_FRONTEND=true` (default), or Vite on port 5173 in step 5. `GET /dashboard` redirects (`302`) to `/app/` — Jinja MVP removed (see [`docs/architecture.md`](docs/architecture.md) UI note).
 
-### 5. Start the React frontend (SPA)
+#### 5. Start the React frontend (SPA)
 
 Node.js 20+ recommended. The product UI is the React + TypeScript SPA in `frontend/` (Vite). In dev it talks to the API over HTTP as a separate process; in prod uvicorn can serve `frontend/dist` at `/app`.
 
@@ -77,7 +94,7 @@ npm run dev            # Vite; typically http://127.0.0.1:5173
 
 | Variable | Where | Purpose |
 |----------|--------|---------|
-| `VITE_API_BASE_URL` | `frontend/.env` | API origin for the SPA (placeholder: `http://127.0.0.1:8000`) |
+| `VITE_API_BASE_URL` | `frontend/.env` | API origin for Vite-dev (`http://127.0.0.1:8000`). Empty = same-origin (Docker / prod SPA). |
 | `PIS_API_KEY` | repo root `.env` | When set, write/advise routes require header `X-API-Key` (same value). Leave empty for open local/dev. |
 | `VITE_PIS_API_KEY` | `frontend/.env` | Optional client copy of the API key for the SPA to send as `X-API-Key`. The SPA can also store a key in local UI settings (`localStorage`). **Never commit real keys.** |
 
@@ -248,7 +265,7 @@ ruff check src tests
 GitHub Actions (`.github/workflows/ci.yml`) runs on every **push** and **pull_request**:
 
 - **Unit**: `pytest -q` (excludes `@pytest.mark.integration`)
-- **Integration** (optional DB job): `docker compose up -d` + `pytest -m integration`
+- **Integration** (optional DB job): `docker compose up -d db` + `pytest -m integration`
 
 No `OPENAI_API_KEY` is required in CI (`EMBEDDING_PROVIDER=fake`, `LLM_PROVIDER=stub`).
 
@@ -269,7 +286,7 @@ End-user SPA / HITL guide: [`docs/user-guide.md`](docs/user-guide.md).
 | [`docs/contributing.md`](docs/contributing.md) | Schema→Code→Test→Integration, canonical commands, product DoD (pytest + CI, no OpenAI key) |
 | [`README_SETUP.md`](README_SETUP.md) | Docker Compose DB bootstrap, backup/restore, Alembic after wipe/restore |
 | [`docs/deploy.md`](docs/deploy.md) | Deploy checklist: Compose, migrations, `PIS_API_KEY`, LLM/embeddings, reverse proxy, no trade |
-| [`AGENTS.md`](AGENTS.md) | Coding-agent guidance and TODO workflow |
+| [`AGENTS.md`](AGENTS.md) | Cursor Layer 0 / ICM-on-Cursor agent entry ([`CONTEXT.md`](CONTEXT.md) routes stages) |
 | [`DESIGN.md`](DESIGN.md) | UI design system for the React SPA |
 | [`TODO.md`](TODO.md) | MVP / post-MVP checklist |
 | [`requirements.lock`](requirements.lock) | Pinned transitive deps (`pip install -e ".[dev]" -c requirements.lock`) |

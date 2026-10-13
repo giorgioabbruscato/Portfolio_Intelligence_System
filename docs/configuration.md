@@ -112,7 +112,7 @@ When multi-user is **on**, per-user credentials are **not** env knobs. Each `use
 
 ## Compose / bootstrap env (not on `Settings`)
 
-These appear in [`.env.example`](../.env.example) for Docker Compose and operator aliases. They are **not** fields on `Settings`; Compose interpolates them into the `db` / `fetch-prices` services. Keep them aligned with `DATABASE_URL` for host-side tools.
+These appear in [`.env.example`](../.env.example) for Docker Compose and operator aliases. They are **not** fields on `Settings`; Compose interpolates them into the `db` / `api` / `fetch-prices` services. Host `DATABASE_URL` uses `localhost:${POSTGRES_PORT}`; the Compose `api` service overrides to `@db:5432`. Keep them aligned with `DATABASE_URL` for host-side tools.
 
 | Env var | Default (example) | Purpose |
 |---------|-------------------|---------|
@@ -120,11 +120,14 @@ These appear in [`.env.example`](../.env.example) for Docker Compose and operato
 | `POSTGRES_PASSWORD` | `pis_dev_password` | Compose Postgres password (**placeholder only in repo**) |
 | `POSTGRES_DB` | `pis` | Compose database name |
 | `POSTGRES_PORT` | `5433` | Host port mapped to container `5432` |
+| `API_PORT` | `8000` | Host port mapped to Compose `api` (uvicorn + SPA) |
 | `DB_HOST` | `localhost` | Operator alias (docs/scripts); not read by `Settings` |
 | `DB_USER` | `pis` | Operator alias |
 | `DB_PASSWORD` | `pis_dev_password` | Operator alias (**placeholder**) |
 | `DB_NAME` | `pis` | Operator alias |
 | `DB_PORT` | `5433` | Operator alias |
+
+Full stack: `make up` or `docker compose up -d`. DB only: `docker compose up -d db`.
 
 ## Fetch CLI / Compose profile (`FETCH_*`)
 

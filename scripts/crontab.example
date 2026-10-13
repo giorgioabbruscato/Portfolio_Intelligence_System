@@ -2,7 +2,7 @@
 # Install (edit paths first): crontab -e  → paste one or more lines.
 #
 # Prerequisites:
-#   - DB up (`docker compose up -d`) and migrations applied
+#   - DB up (`docker compose up -d db` or full stack `make up`) and migrations applied
 #   - Project venv with `pip install -e ".[dev]"`
 #   - `.env` with a working `DATABASE_URL` (host-reachable Postgres)
 #

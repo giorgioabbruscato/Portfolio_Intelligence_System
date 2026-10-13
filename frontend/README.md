@@ -37,7 +37,7 @@ Root [`README.md`](../README.md) Quick start §5 covers the same flow. `GET /das
 
 | Variable | Purpose |
 |----------|---------|
-| `VITE_API_BASE_URL` | API base URL (placeholder: `http://127.0.0.1:8000`) |
+| `VITE_API_BASE_URL` | API base URL for Vite-dev (`http://127.0.0.1:8000`). Empty = same-origin (Docker / prod SPA at `/app`). |
 | `VITE_PIS_API_KEY` | Optional; when API `PIS_API_KEY` is set, SPA sends it as `X-API-Key`. Alternatively save a key in the SPA local settings (browser `localStorage` only). Never hardcode or commit real keys. |
 
 See root [`README.md`](../README.md) Quick start §5 and [`frontend/.env.example`](.env.example). Keep real keys only in local `.env` (gitignored).
